@@ -32,6 +32,7 @@ export interface PluginPrefs {
    * Max user prompts kept per session in localStorage (oldest dropped).
    * Used by ↑/↓ when cross-session history is off.
    */
+  mousePageNavigation: boolean
   sessionHistoryCap: number
   /**
    * Codex-style prompt completion: while the draft is a prefix of an earlier
@@ -97,6 +98,7 @@ const DEFAULTS: PluginPrefs = {
   sideChatDomCompat: true,
   rightClickPaste: true,
   globalHistory: false,
+  mousePageNavigation: false,
   sessionHistoryCap: SESSION_CAP_DEFAULT,
   promptCompletion: true,
   aiCompletion: true,
@@ -164,6 +166,7 @@ function migrate(parsed: unknown): PluginPrefs {
     sideChatDomCompat: bool(source.sideChatDomCompat, DEFAULTS.sideChatDomCompat),
     rightClickPaste: bool(source.rightClickPaste, DEFAULTS.rightClickPaste),
     globalHistory: bool(source.globalHistory, DEFAULTS.globalHistory),
+    mousePageNavigation: bool(source.mousePageNavigation, DEFAULTS.mousePageNavigation),
     sessionHistoryCap: clampSessionCap(source.sessionHistoryCap, DEFAULTS.sessionHistoryCap),
     promptCompletion: bool(source.promptCompletion, DEFAULTS.promptCompletion),
     aiCompletion: bool(source.aiCompletion, DEFAULTS.aiCompletion),

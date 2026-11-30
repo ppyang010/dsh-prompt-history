@@ -26,6 +26,7 @@ import { bindRootContext } from './sessionCtx.ts'
 import { bindQuoteNotes, installQuoteSubmissionBridge } from './quoteMarks.tsx'
 import { ensureSeeded } from './templateLibrary.ts'
 import { bindNativeSelectionMenu } from './NativeSelectionMenu.tsx'
+import { bindPageNavigation } from './pageNavigation.ts'
 
 /** Required services: the slot registry, the locale service. */
 export const inject = ['slots', 'locale']
@@ -43,6 +44,7 @@ const SETTINGS_CSS = [
   '.dsh-ph-title{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);}',
   '.dsh-ph-row{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);cursor:pointer;}',
   '.dsh-ph-row input{margin-top:3px;accent-color:var(--dsw-static-blue-900);}',
+  '.dsh-ph-fork-badge{display:inline-block;margin-inline-start:4px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;}',
   '.dsh-ph-row input[type=number]{width:4.5em;margin-top:0;flex:0 0 auto;}',
   '.dsh-ph-note{margin:10px 0 0;font-size:12px;color:var(--dsw-alias-label-tertiary);}',
   '.dsh-ph-group{margin:8px 0 4px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}',
@@ -124,6 +126,7 @@ export function apply(ctx: ClientContext): void {
   bindQuoteNotes(ctx)
   ctx.effect(installQuoteSubmissionBridge, 'dsh-prompt-history: quote submission bridge')
   bindNativeSelectionMenu(ctx)
+  bindPageNavigation(ctx)
   // Style first: the suggestion overlay hides the composer's own placeholder.
   installSuggestStyle()
 

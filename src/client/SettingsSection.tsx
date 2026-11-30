@@ -19,6 +19,10 @@ const COPY_MODES: ReadonlyArray<{ value: CopyMode; label: PromptHistoryKey }> = 
   { value: 'auto', label: 'copyMode.auto' },
 ]
 
+function ForkBadge({ label }: { label: string }): JSX.Element {
+  return <span className="dsh-ph-fork-badge">{label}</span>
+}
+
 /** Section entry: grouped preferences plus the prediction-bridge status. */
 export function SettingsSection({ t }: PropsLocale<'dsh-prompt-history'>): JSX.Element {
   const prefs = useSyncExternalStore(subscribePrefs, getPrefs)
@@ -91,6 +95,13 @@ export function SettingsSection({ t }: PropsLocale<'dsh-prompt-history'>): JSX.E
         <span>{t('completion.aiToggle')}</span>
       </label>
 
+      <label className="dsh-ph-row">
+        <input type="checkbox" checked={prefs.mousePageNavigation}
+          onChange={(e) => { setPref('mousePageNavigation', e.target.checked) }} />
+        <span>{t('navigation.toggle')} <ForkBadge label={t('settings.forkBadge')} /></span>
+      </label>
+      <p className="dsh-ph-note">{t('navigation.note')}</p>
+
       <p className="dsh-ph-group">{t('settings.groupClipboard')}</p>
       <label className="dsh-ph-row">
         <input
@@ -98,13 +109,13 @@ export function SettingsSection({ t }: PropsLocale<'dsh-prompt-history'>): JSX.E
           checked={prefs.nativeSelection}
           onChange={(e) => { setPref('nativeSelection', e.target.checked) }}
         />
-        <span>{t('selection.native')}</span>
+        <span>{t('selection.native')} <ForkBadge label={t('settings.forkBadge')} /></span>
       </label>
       <p className="dsh-ph-note">{t('selection.note')}</p>
       <label className="dsh-ph-row">
         <input type="checkbox" checked={prefs.sideChatDomCompat}
           onChange={(e) => { setPref('sideChatDomCompat', e.target.checked) }} />
-        <span>{t('selection.sideChatCompat')}</span>
+        <span>{t('selection.sideChatCompat')} <ForkBadge label={t('settings.forkBadge')} /></span>
       </label>
       {COPY_MODES.map((mode) => (
         <label className="dsh-ph-row" key={mode.value}>
@@ -136,7 +147,7 @@ export function SettingsSection({ t }: PropsLocale<'dsh-prompt-history'>): JSX.E
         <span>{t('history.global')}</span>
       </label>
       <label className="dsh-ph-row">
-        <span>{t('history.sessionCap')}</span>
+        <span>{t('history.sessionCap')} <ForkBadge label={t('settings.forkBadge')} /></span>
         <input
           type="number"
           min={SESSION_CAP_MIN}
