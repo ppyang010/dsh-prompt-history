@@ -176,18 +176,18 @@ export function InputHistory(props: InputHistoryProps) {
   // reverse search → hint accept → arrows), installed once.
   useComposerKeys({ liveRef, historyRef, suggestion, completion, browsing })
 
-  // The ✨ enhancement and 📋 template buttons live in the same input slot as
-  // the composer entry; each renders null while its feature is off, so nothing
-  // else changes.
+  // 快捷发送、模板和优化提示词按钮按输入栏中的显示顺序挂载。
   return (
     <>
-      <EnhanceAction
+      <TemplatesAction
+        key={sessionId?.toString()}
+        removed={removed}
         draft={draft}
         phase={phase}
         actions={inputActions}
         sessionId={sessionId?.toString()}
       />
-      <TemplatesAction
+      <EnhanceAction
         draft={draft}
         phase={phase}
         actions={inputActions}

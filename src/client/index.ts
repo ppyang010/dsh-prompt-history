@@ -25,6 +25,7 @@ import { bindSideChat } from './sideChat.tsx'
 import { bindRootContext } from './sessionCtx.ts'
 import { bindQuoteNotes, installQuoteSubmissionBridge } from './quoteMarks.tsx'
 import { ensureSeeded } from './templateLibrary.ts'
+import { installTemplateStyle } from './TemplatesAction.tsx'
 import { bindNativeSelectionMenu } from './NativeSelectionMenu.tsx'
 import { bindPageNavigation } from './pageNavigation.ts'
 
@@ -111,10 +112,9 @@ export function apply(ctx: ClientContext): void {
   // Dictionaries + the vanilla-DOM translator (toolbar/pills/overlay).
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-prompt-history: dictionaries')
   setTranslator(ctx.locale.bind(NS))
-  // The starter prompt templates are written once, after the translator is
-  // installed so they land in the app's current language. From then on they are
-  // the user's data: deleting them is permanent, they are never re-seeded.
+  // 模板与快捷库各自只初始化一次，默认内容使用当前应用语言。
   ensureSeeded()
+  ctx.effect(installTemplateStyle, 'dsh-prompt-history: template styles')
 
   // Keep the root context so component code (which has no ctx) can reach the
   // sessions service; it is resolved lazily per call because it appears only

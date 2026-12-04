@@ -33,7 +33,8 @@ export const BODY_MAX = 8_000
 /** Most templates kept; the oldest is dropped past this. */
 export const LIBRARY_CAP = 100
 
-const STORAGE_KEY = 'dsh-prompt-history.templates'
+const TEMPLATE_STORAGE_KEY = 'dsh-prompt-history.templates'
+const QUICK_STORAGE_KEY = 'dsh-prompt-history.quick-prompts'
 /** Stored shape version; bump when the normalization rules change. */
 const STORE_VERSION = 1
 
@@ -46,12 +47,6 @@ interface StoredLibrary {
   readonly seeded: boolean
   readonly items: readonly unknown[]
 }
-
-/** Current list; replaced on every mutation (stable snapshot identity). */
-let items: readonly PromptTemplate[] = []
-/** Whether the starter set has been offered (persisted). */
-let seeded = false
-const listeners = new Set<() => void>()
 
 /** Generate a collision-proof id without depending on crypto.randomUUID. */
 function newId(): string {
@@ -85,9 +80,9 @@ function sanitize(raw: unknown): PromptTemplate | null {
  * Read the persisted library (any stored shape).
  * @returns the normalized templates, oldest first, capped.
  */
-function load(): { readonly items: readonly PromptTemplate[]; readonly seeded: boolean } {
+function load(storageKey: string): { readonly items: readonly PromptTemplate[]; readonly seeded: boolean } {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (raw === null) return { items: [], seeded: false }
     const parsed: unknown = JSON.parse(raw)
     if (parsed === null || typeof parsed !== 'object') return { items: [], seeded: false }
@@ -110,32 +105,69 @@ function load(): { readonly items: readonly PromptTemplate[]; readonly seeded: b
   }
 }
 
-/** Write the current list back. Failures are soft: memory stays authoritative. */
-function persist(): void {
-  try {
-    const payload: StoredLibrary = { version: STORE_VERSION, seeded, items }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
-  } catch {
-    // Storage unavailable: the in-memory list keeps working for this page.
+function createLibrary(storageKey: string) {
+  let { items, seeded } = load(storageKey)
+  const listeners = new Set<() => void>()
+
+  function publish(): void {
+    try {
+      const payload: StoredLibrary = { version: STORE_VERSION, seeded, items }
+      localStorage.setItem(storageKey, JSON.stringify(payload))
+    } catch { /* 存储不可用时，当前页面仍可使用内存中的记录。 */ }
+    for (const fn of [...listeners]) {
+      try { fn() } catch { /* 单个订阅者失败时继续通知其他订阅者。 */ }
+    }
+  }
+
+  return {
+    initialize(makeItems: (current: readonly PromptTemplate[]) => readonly PromptTemplate[]): void {
+      if (seeded) return
+      items = makeItems(items).slice(0, LIBRARY_CAP)
+      seeded = true
+      publish()
+    },
+    getSnapshot: () => items,
+    subscribe(fn: () => void): () => void {
+      listeners.add(fn)
+      return () => { listeners.delete(fn) }
+    },
+    save(id: string | null, name: string, body: string): PromptTemplate | null {
+      const cleanName = text(name, NAME_MAX)
+      const cleanBody = text(body, BODY_MAX)
+      if (cleanName === '' && cleanBody === '') return null
+      const next = { id: id || newId(), name: cleanName || cleanBody.slice(0, NAME_MAX), body: cleanBody }
+      const index = id ? items.findIndex((entry) => entry.id === id) : -1
+      if (index === -1) items = [...items, next].slice(-LIBRARY_CAP)
+      else items = items.map((entry, position) => position === index ? next : entry)
+      publish()
+      return next
+    },
+    move(id: string, direction: 'top' | -1 | 1): void {
+      const index = items.findIndex((entry) => entry.id === id)
+      const target = direction === 'top' ? 0 : index + direction
+      if (index < 0 || target === index || target < 0 || target >= items.length) return
+      const next = [...items]
+      const [item] = next.splice(index, 1)
+      next.splice(target, 0, item!)
+      items = next
+      publish()
+    },
+    remove(id: string): void {
+      const next = items.filter((entry) => entry.id !== id)
+      if (next.length === items.length) return
+      items = next
+      publish()
+    },
   }
 }
 
-/** Announce a mutation to every subscriber (one faulty listener must not starve the rest). */
-function notify(): void {
-  for (const fn of [...listeners]) {
-    try { fn() } catch { /* isolation */ }
-  }
-}
+export const templateLibrary = createLibrary(TEMPLATE_STORAGE_KEY)
+export const quickPromptLibrary = createLibrary(QUICK_STORAGE_KEY)
+export const getTemplates = templateLibrary.getSnapshot
+export const subscribeTemplates = templateLibrary.subscribe
+export const saveTemplate = templateLibrary.save
+export const removeTemplate = templateLibrary.remove
 
-// Load once at module scope: the panel and the settings page both read the
-// same list, and neither wants a storage round-trip per render.
-{
-  const loaded = load()
-  items = loaded.items
-  seeded = loaded.seeded
-}
-
-/** The starter set offered on first run, localized through the plugin dictionary. */
 const SEEDS: ReadonlyArray<{ readonly name: PromptHistoryKey; readonly body: PromptHistoryKey }> = [
   { name: 'tpl.seedReview.name', body: 'tpl.seedReview.body' },
   { name: 'tpl.seedExplain.name', body: 'tpl.seedExplain.body' },
@@ -144,93 +176,18 @@ const SEEDS: ReadonlyArray<{ readonly name: PromptHistoryKey; readonly body: Pro
   { name: 'tpl.seedRefactor.name', body: 'tpl.seedRefactor.body' },
 ]
 
-/**
- * Write the starter templates once, on the first run of this build.
- *
- * Called from `apply()` after the translator is installed, so the seeds land in
- * the app's current language. Deleting them afterwards is permanent: `seeded`
- * is persisted alongside the list.
- */
+/** 初始化默认模板，再将当时的模板库复制到快捷发送库一次。 */
 export function ensureSeeded(): void {
-  if (seeded) return
-  seeded = true
-  const out: PromptTemplate[] = [...items]
-  for (const seed of SEEDS) {
-    if (out.length >= LIBRARY_CAP) break
-    const name = T(seed.name)
-    const body = T(seed.body)
-    // A missing dictionary key returns the key itself: never seed placeholders.
-    if (name.startsWith('tpl.') || body.startsWith('tpl.')) continue
-    out.push({ id: newId(), name: text(name, NAME_MAX), body: text(body, BODY_MAX) })
-  }
-  items = out
-  persist()
-  notify()
-}
-
-/** Current templates snapshot (stable until the next mutation). */
-export function getTemplates(): readonly PromptTemplate[] {
-  return items
-}
-
-/**
- * Subscribe to library mutations.
- * @param fn - called after every add/update/delete.
- * @returns the unsubscribe disposer.
- */
-export function subscribeTemplates(fn: () => void): () => void {
-  listeners.add(fn)
-  return () => { listeners.delete(fn) }
-}
-
-/**
- * Create or update one template.
- *
- * `id === null` appends a new template; otherwise the entry with that id is
- * replaced in place, keeping its position in the list. Either way the caller's
- * strings are trimmed and length-capped before they are stored.
- *
- * @param id - the template to update, or null to create one.
- * @param name - the display name (falls back to the body's head when empty).
- * @param body - the text to insert.
- * @returns the stored template, or null when name and body are both empty.
- */
-export function saveTemplate(id: string | null, name: string, body: string): PromptTemplate | null {
-  const cleanName = text(name, NAME_MAX)
-  const cleanBody = text(body, BODY_MAX)
-  if (cleanName === '' && cleanBody === '') return null
-  const next: PromptTemplate = {
-    id: id === null || id === '' ? newId() : id,
-    name: cleanName === '' ? cleanBody.slice(0, NAME_MAX) : cleanName,
-    body: cleanBody,
-  }
-  if (id === null || id === '') {
-    const out = [...items, next]
-    items = out.length > LIBRARY_CAP ? out.slice(out.length - LIBRARY_CAP) : out
-  } else {
-    const index = items.findIndex((entry) => entry.id === id)
-    if (index === -1) items = [...items, next]
-    else {
-      const out = [...items]
-      out[index] = next
-      items = out
+  templateLibrary.initialize((current) => {
+    const out = [...current]
+    for (const seed of SEEDS) {
+      if (out.length >= LIBRARY_CAP) break
+      const name = T(seed.name)
+      const body = T(seed.body)
+      if (name.startsWith('tpl.') || body.startsWith('tpl.')) continue
+      out.push({ id: newId(), name: text(name, NAME_MAX), body: text(body, BODY_MAX) })
     }
-  }
-  persist()
-  notify()
-  return next
-}
-
-/**
- * Delete one template.
- * @param id - the template to drop; unknown ids are a no-op.
- */
-export function removeTemplate(id: string): void {
-  const index = items.findIndex((entry) => entry.id === id)
-  if (index === -1) return
-  const out = [...items]
-  out.splice(index, 1)
-  items = out
-  persist()
-  notify()
+    return out
+  })
+  quickPromptLibrary.initialize(() => getTemplates().map((entry) => ({ ...entry })))
 }
