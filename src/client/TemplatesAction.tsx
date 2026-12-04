@@ -119,18 +119,17 @@ export function installTemplateStyle(): () => void {
     '.dsh-ph-tpl-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);}',
     '.dsh-ph-tpl-panel--quick .dsh-ph-tpl-list{gap:0;}',
     '.dsh-ph-tpl-panel--quick .dsh-ph-tpl-filter{min-height:30px;}',
-    '.dsh-ph-tpl-quick-item{display:flex;align-items:center;gap:2px;min-width:0;flex:none;padding:2px 0;}',
+    '.dsh-ph-tpl-quick-item{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;flex:none;padding:2px 2px 2px 8px;}',
     '.dsh-ph-tpl-quick-item+.dsh-ph-tpl-quick-item{border-top:1px solid var(--dsw-alias-border-l1,#e8eaed);}',
-    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-sendrow,.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button{all:unset;box-sizing:border-box;cursor:pointer;}',
-    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-sendrow{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:44px;padding:5px 8px;border-radius:6px;text-align:start;}',
-    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-sendrow:hover,.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-row--active{background:var(--dsw-alias-bg-layer-2,#f4f5f6);}',
-    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-sendrow:disabled,.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-icon:disabled{opacity:.5;cursor:default;}',
-    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-sendrow:focus-visible,.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button:focus-visible{outline:2px solid var(--dsw-static-blue-900,#3662ec);outline-offset:-2px;}',
+    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-send,.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button{all:unset;box-sizing:border-box;cursor:pointer;}',
+    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-send{display:grid;place-items:center;flex:none;min-height:30px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1,#dfe2e8);border-radius:6px;font-size:12px;color:var(--dsw-alias-label-primary,#202733);}',
+    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-send:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2,#f4f5f6);}',
+    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-send:disabled,.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-icon:disabled{opacity:.5;cursor:default;}',
+    '.dsh-ph-tpl-panel--quick button.dsh-ph-tpl-send:focus-visible,.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button:focus-visible{outline:2px solid var(--dsw-static-blue-900,#3662ec);outline-offset:-2px;}',
     '.dsh-ph-tpl-summary{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;}',
     '.dsh-ph-tpl-summary .dsh-ph-tpl-name{font-size:13px;font-weight:600;line-height:17px;}',
     '.dsh-ph-tpl-preview{font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#606775);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    '.dsh-ph-tpl-sendicon{flex:none;color:var(--dsw-alias-label-secondary,#606775);font-size:15px;}',
-    '.dsh-ph-tpl-quick-item--manage{min-height:44px;padding-inline:8px 2px;}',
+    '.dsh-ph-tpl-quick-item--manage{gap:2px;}',
     '.dsh-ph-tpl-quick-item--manage .dsh-ph-tpl-actions{opacity:1;}',
     '.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button{display:grid;place-items:center;width:28px;height:30px;border-radius:6px;font-size:13px;color:var(--dsw-alias-label-secondary,#606775);}',
     '.dsh-ph-tpl-panel--quick .dsh-ph-tpl-actions button:hover{background:var(--dsw-alias-bg-layer-2,#f4f5f6);}',
@@ -331,8 +330,6 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
   }
 
   const choose = (template: PromptTemplate): void => {
-    if (managing) return
-    if (quick) { void send(template); return }
     if (canInsert && insertBody(props, template.body, spanRef.current)) setMode(null)
   }
 
@@ -454,13 +451,12 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
         )
         if (quick) return (
           <li key={template.id} className="dsh-ph-tpl-quick-item">
-            <button type="button" className={`dsh-ph-tpl-sendrow${selected ? ' dsh-ph-tpl-row--active' : ''}`}
-              title={template.body || T('tpl.quickEmptyBody')}
+            {summary}
+            <button type="button" className="dsh-ph-tpl-send"
               aria-label={T('tpl.quickRow').replace('{name}', () => template.name)}
               disabled={!canSend || sending || !template.body.trim()}
-              onMouseEnter={() => { setActive(index) }} onClick={() => { choose(template) }}>
-              {summary}
-              <span className="dsh-ph-tpl-sendicon" aria-hidden="true">↗</span>
+              onClick={() => { void send(template) }}>
+              {T('tpl.quickSend')}
             </button>
           </li>
         )
@@ -521,8 +517,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
         aria-label={title}
         aria-busy={sending}
         onKeyDown={(event) => {
-          if (managing || editing !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-          if (mode === 'send' && event.target !== filterRef.current) return
+          if (quick || editing !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
           if (event.key === 'ArrowDown') {
             event.preventDefault()
             setActive((current) => (filtered.length === 0 ? 0 : (current + 1) % filtered.length))
@@ -533,7 +528,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
             const target = filtered[active]
             if (target !== undefined) {
               event.preventDefault()
-              if (mode !== 'send' || !event.repeat) choose(target)
+              choose(target)
             }
           }
         }}
