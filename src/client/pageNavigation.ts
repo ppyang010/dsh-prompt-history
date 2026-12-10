@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { getPrefs, subscribePrefs } from './prefs.ts'
 import { T } from './i18n.ts'
+import { revealReturnedSession, type WorkspaceList } from './sessionReturn.ts'
 
 interface Snapshot<T> {
   getSnapshot(): T
@@ -9,10 +10,12 @@ interface Snapshot<T> {
 interface Workspace {
   selection: Snapshot<{ sessionId?: string | null; subagentAddress?: string | null }>
   openSession(target: string): void
+  clearMain?(): void
 }
 interface Layout {
   panelInfo: Snapshot<{ activePanelId: string | null }>
   selectPanel(id: string | null): void
+  toggleSidebar?(): void
 }
 interface Settings extends Snapshot<{ open: boolean; activeId?: string }> {
   actions: { close(): void; openSection(id: string): void }
@@ -46,7 +49,7 @@ export function createPageHistory(read: () => Page, restore: (page: Page) => voi
     if (entries.length > 100) entries.shift()
     cursor = entries.length - 1
   }
-  function move(direction: Direction): void {
+  function move(direction: Direction): boolean {
     capture()
     replaying = true
     try {
@@ -56,9 +59,10 @@ export function createPageHistory(read: () => Page, restore: (page: Page) => voi
           restore(page)
           if (!samePage(read(), page)) continue
           cursor = index
-          return
+          return true
         } catch { /* 面板或设置分区可能已被卸载，继续找相邻记录。 */ }
       }
+      return false
     } finally { replaying = false }
   }
   return { capture, move }
@@ -104,10 +108,19 @@ export function bindMouseNavigation(target: Window, move: (direction: Direction)
 
 export function bindPageNavigation(ctx: Context): void {
   ctx.inject(['uiWorkspace', 'layout', 'slots'], child => {
-    const workspace = child.get('uiWorkspace') as Workspace | undefined
-    const layout = child.get('layout') as Layout | undefined
-    if (!workspace?.selection || !layout?.panelInfo) return
+    const workspaceService = child.get('uiWorkspace') as Workspace | undefined
+    const layoutService = child.get('layout') as Layout | undefined
+    if (!workspaceService?.selection || !layoutService?.panelInfo) return
+    const workspace = workspaceService
+    const layout = layoutService
     const slots = child.slots as unknown as SettingsSlot
+    let workspaces: { list?: Snapshot<WorkspaceList> } | undefined
+    child.inject(['workspaces'], workspaceCtx => {
+      workspaceCtx.effect(() => {
+        workspaces = workspaceCtx.get('workspaces') as typeof workspaces
+        return () => { workspaces = undefined }
+      }, 'dsh-prompt-history: session list data')
+    })
     let move: ((direction: Direction) => void) | undefined
     child.effect(() => {
       let stop: (() => void) | undefined
@@ -135,8 +148,12 @@ export function bindPageNavigation(ctx: Context): void {
           if (page.section !== null && (!settings || !sections().some(row => row.options.id === page.section))) {
             throw new Error('设置分区已不可用')
           }
-          const current = read()
-          if (page.panelId === null && page.session !== null && page.session !== current.session) workspace!.openSession(page.session)
+          const selected = workspace.selection.getSnapshot()
+          const current = selected.subagentAddress || selected.sessionId || null
+          if (page.panelId === null && page.session !== current) {
+            if (page.session !== null) workspace.openSession(page.session)
+            else workspace.clearMain?.()
+          }
           if (page.panelId !== layout!.panelInfo.getSnapshot().activePanelId) layout!.selectPanel(page.panelId)
           if (page.section !== null) settings!.actions.openSection(page.section)
           else if (settings?.getSnapshot().open) settings.actions.close()
@@ -160,12 +177,26 @@ export function bindPageNavigation(ctx: Context): void {
         attachSettings()
         history.capture()
         const offWorkspace = workspace!.selection.subscribe(schedule)
-        const offLayout = layout!.panelInfo.subscribe(schedule)
-        const offMouse = bindMouseNavigation(window, history.move)
-        move = history.move
+        const offLayout = layout.panelInfo.subscribe(schedule)
+        let cancelReveal: (() => void) | undefined
+        const navigate = (direction: Direction, revealOnBack: boolean): void => {
+          cancelReveal?.()
+          cancelReveal = undefined
+          const from = read()
+          const sessionId = workspace.selection.getSnapshot().sessionId
+          const moved = history.move(direction)
+          if (!moved || !revealOnBack || direction !== -1 || from.section !== null || !from.session || !sessionId) return
+          const destination = read()
+          if (destination.section !== null || destination.session !== null) return
+          cancelReveal = revealReturnedSession(window, sessionId, () => workspaces?.list?.getSnapshot(),
+            () => samePage(destination, read()), layout.toggleSidebar ? () => layout.toggleSidebar?.() : undefined)
+        }
+        const offMouse = bindMouseNavigation(window, direction => navigate(direction, true))
+        move = direction => navigate(direction, false)
         stop = () => {
           disposed = true
           move = undefined
+          cancelReveal?.()
           offSlot()
           offSections()
           stopSettings?.()

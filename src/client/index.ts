@@ -35,6 +35,7 @@ export const inject = ['slots', 'locale']
 /** One-time style tag for the settings section (theme tokens adapt to light/dark). */
 const SETTINGS_CSS = [
   '.dsh-ph-settings{padding:4px 2px;}',
+  '[data-dsh-ph-returned-session]{background-color:color-mix(in srgb,var(--dsw-alias-state-business-primary,#5378e8) 15%,transparent)!important;box-shadow:inset 0 0 0 1px var(--dsw-alias-state-business-primary,#5378e8);}',
   'body:has([data-ph-sidenote-menu]) .dsh-ph-native-menu:not([data-ph-sidenote-menu] .dsh-ph-native-menu){display:none!important;}',
   '[data-ph-sidenote-menu] .dsh-ph-native-menu{border:none;box-shadow:none;padding:0;background:transparent;}',
   '.dsh-ph-native-menu{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:4px;max-width:calc(100vw - 24px);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-panel,0 4px 16px #0003);isolation:isolate;}',
