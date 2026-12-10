@@ -200,17 +200,6 @@ diff --git a/src/client/annotations/send.ts b/src/client/annotations/send.ts
        for (const item of reflows) reflow.remove(item.id)
        extras?.onSubmitText(draft.draft)
        extras?.onAccepted()
-diff --git a/src/client/host/contracts.ts b/src/client/host/contracts.ts
---- a/src/client/host/contracts.ts
-+++ b/src/client/host/contracts.ts
-@@ -392,6 +392,7 @@
- export type KnownSlotKey =
-   | 'sidebar.workspaces'
-   | 'conversation.input.dock'
-+  | 'conversation.session.header.actions'
-   | 'conversation.session.header.utilities'
-   | 'settings.general.item'
-   | 'settings.section'
 diff --git a/src/client/host/selection.tsx b/src/client/host/selection.tsx
 --- a/src/client/host/selection.tsx
 +++ b/src/client/host/selection.tsx
@@ -269,22 +258,6 @@ diff --git a/src/client/sidechat/header.tsx b/src/client/sidechat/header.tsx
          registrant: 'dsh-sidenote',
        }, () => <HeaderSideButton ctx={ctx} />)
      })
-diff --git a/src/client/sidechat/sidechat.module.css b/src/client/sidechat/sidechat.module.css
---- a/src/client/sidechat/sidechat.module.css
-+++ b/src/client/sidechat/sidechat.module.css
-@@ -71,8 +71,10 @@
- .emptyText { font-size: 13px; line-height: 1.6; color: var(--dsw-alias-label-secondary); max-width: 280px; }
- .stateDetail, .errorRow { font-size: 13px; line-height: 1.6; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
- .errorRow { padding: 8px 12px; }
--.headerSide { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); padding: 4px 8px; cursor: pointer; font: inherit; font-size: 13px; line-height: 20px; }
--.headerSide:hover, .headerSide:focus-visible { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
-+/* 与同一标题操作区的「工作台」按钮对齐，不依赖其私有类名。 */
-+.headerSide { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 9px; border: 1px solid var(--dsw-alias-border-l2, #d5d8dc); border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary, #737983); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
-+.headerSide:hover { background: var(--dsw-alias-interactive-bg-hover, rgb(128 128 128 / 10%)); }
-+.headerSide:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, #718bc2); outline-offset: 2px; }
- .headerSide:disabled { opacity: .4; cursor: default; }
- 
- .contextUserRow { display: flex; align-items: flex-end; flex-direction: column; gap: 8px; margin: 16px 0 24px; }
 diff --git a/tests/e2e/header-style.e2e.ts b/tests/e2e/header-style.e2e.ts
 --- a/tests/e2e/header-style.e2e.ts
 +++ b/tests/e2e/header-style.e2e.ts
@@ -402,3 +375,1097 @@ diff --git a/tests/send-interceptor.spec.ts b/tests/send-interceptor.spec.ts
    })
  
    it.each(['edit', 'failure', 'success'] as const)('preserves first-send context during asynchronous preparation: %s', async outcome => {
+diff --git a/src/client/host/contracts.ts b/src/client/host/contracts.ts
+--- a/src/client/host/contracts.ts
++++ b/src/client/host/contracts.ts
+@@ -329,7 +329,7 @@
+  */
+ export interface SessionListSnapshot {
+   phase?: 'pending' | 'ready'
+-  byId?: Record<string, { blank?: boolean } | undefined>
++  byId?: Record<string, { blank?: boolean; title?: string; displayTitle?: string } | undefined>
+ }
+ 
+ /**
+@@ -392,6 +392,7 @@
+ export type KnownSlotKey =
+   | 'sidebar.workspaces'
+   | 'conversation.input.dock'
++  | 'conversation.session.header.actions'
+   | 'conversation.session.header.utilities'
+   | 'settings.general.item'
+   | 'settings.section'
+diff --git a/src/client/host/icons.ts b/src/client/host/icons.ts
+--- a/src/client/host/icons.ts
++++ b/src/client/host/icons.ts
+@@ -34,4 +34,5 @@
+ export const IconShareOutline16 = icon('IconShareOutlineRegular', 'IconShareOutline16')
+ export const IconChevronDownOutline14 = icon('IconChevronDownOutlineRegular', 'IconChevronDownOutline14')
++export const IconClockOutline16 = icon('IconClockOutlineRegular', 'IconClockOutline16')
+ export const IconCloseOutline16 = icon('IconCloseOutlineRegular', 'IconCloseOutline16')
+ export const IconRightUpOutline16 = icon('IconRightUpOutlineRegular', 'IconRightUpOutline16')
+diff --git a/tests/icons.spec.ts b/tests/icons.spec.ts
+--- a/tests/icons.spec.ts
++++ b/tests/icons.spec.ts
+@@ -20,8 +20,8 @@
+   })
+ 
+-  it('23 个映射均命中 0.1.5 primitives 的同名旧导出', () => {
++  it('图标映射均命中 0.1.5 primitives 的同名旧导出', () => {
+     const mapped = Object.entries(icons).filter(([name]) => name.startsWith('Icon'))
+     const legacy = primitives as unknown as Readonly<Record<string, unknown>>
+-    expect(mapped).toHaveLength(23)
++    expect(mapped).toHaveLength(24)
+     for (const [name, component] of mapped) expect(component).toBe(legacy[name])
+   })
+diff --git a/src/client/sidechat/SideChatPanel.tsx b/src/client/sidechat/SideChatPanel.tsx
+--- a/src/client/sidechat/SideChatPanel.tsx
++++ b/src/client/sidechat/SideChatPanel.tsx
+@@ -12,5 +12,5 @@
+ import { topicOf } from './identity.ts'
+ import { registerLiveSideChat, notifyLiveSideChats } from './native.ts'
+-import { dropClosedSideChat, rememberSideChat } from './recentClosed.ts'
++import { dropClosedSideChat, isFinishedSideChat, rememberDefaultSideChat, rememberSideChat, sideChatEntry } from './recentClosed.ts'
+ import type { ReflowStore } from '../reflow.ts'
+ import type { AnnotationStore } from '../annotations/model.ts'
+@@ -20,4 +20,7 @@
+ import { t } from '../locales.ts'
+ import { useLocaleTick } from '../locale-tick.ts'
++import { RecentlyClosed } from './RecentlyClosed.tsx'
++import { SideChatActions } from './SideChatActions.tsx'
++import { manageSideChat } from './manage.ts'
+ import css from './sidechat.module.css'
+ 
+@@ -44,5 +47,5 @@
+   }, [ctx, scope.sessionId, tab.id, childId])
+   useEffect(() => {
+-    if (childId === undefined) return
++    if (childId === undefined || isFinishedSideChat(childId)) return
+     const acquired = retainSession(ctx, childId)
+     setReference(acquired)
+@@ -105,4 +108,8 @@
+   useEffect(() => { if (childId) dropClosedSideChat(scope.sessionId, childId) }, [childId, scope.sessionId])
+   useEffect(() => {
++    const entry = sideChatEntry(tab.id, tab.title, tab.meta)
++    if (entry) rememberDefaultSideChat(entry, parseSideChatMeta(tab.meta).makeDefault === true)
++  }, [tab.id, tab.title, tab.meta])
++  useEffect(() => {
+     const dispose = registerLiveSideChat(scope.sessionId, tab.id, text => {
+       if (live.current.phase !== 'chat' || !live.current.composer.machine) {
+@@ -151,6 +158,8 @@
+   useSyncExternalStore(props.reflow.subscribe, props.reflow.getSnapshot)
+   useSyncExternalStore(props.annotations.subscribe, props.annotations.getSnapshot)
++  const parentId = meta.parentSessionId ?? scope.sessionId
++  const recentlyClosed = <RecentlyClosed key={parentId} ctx={ctx} parentId={parentId} childId={childId} visible={visible} />
+   if (phase === 'fork-error') return <StateScreen title={t('forkErrorTitle')} detail={forkError ?? undefined} hint={t('forkErrorHint')} />
+-  if (phase === 'missing') return <StateScreen title={t('missingTitle')} detail={t('missingDetail')} hint={t('missingHint')} />
++  if (phase === 'missing' || childId && isFinishedSideChat(childId)) return <StateScreen title={t('missingTitle')} detail={t('missingDetail')} hint={t('missingHint')} />
+   if (phase !== 'chat' || !reference || !childId) return <StateScreen title={t('preparing')} />
+   const side: SideConversation = { sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
+@@ -163,8 +172,14 @@
+     <div className={css.nativeToolbar}>
+       <button type="button" className={css.nativeAction} onClick={() => { openSession(ctx, side.parentSessionId) }}>{t(parentPending ? 'parentPending' : parentSnapshot?.running ? 'parentRunning' : 'parentIdle')}</button>
+-      <span className={css.nativeToolbarActions}>
++      <div className={css.nativeToolbarActions}>
++        {recentlyClosed}
+         <button type="button" className={css.nativeAction} disabled={running || replies.length === 0 || allAdded} title={t(boundarySeq === undefined ? 'reflowPending' : 'reflowAllTitle')} aria-pressed={allAdded} onClick={() => { for (const reply of replies) addReply(side, reply, questions.get(reply.key)) }}>{t(allAdded ? 'reflowAllDone' : 'reflowAll')}</button>
+         <button type="button" className={css.nativeAction} disabled={running || composer.pending || hasDraft || saving} title={t(running || composer.pending ? 'promoteBusy' : hasDraft ? 'promoteDraftBusy' : 'promoteTitle')} onClick={() => { void promote() }}>{t('promote')}</button>
+-      </span>
++        <SideChatActions key={childId} visible={visible} disabled={running || composer.pending || hasDraft || saving} onAction={async action => {
++          await manageSideChat(ctx, parentId, childId, action)
++          props.closeSource()
++          showToast(t(action === 'archive' ? 'archiveSideChatDone' : 'deleteSideChatDone'))
++        }} />
++      </div>
+     </div>
+     {saveError && <div className={css.errorRow} role="alert">{saveError}</div>}
+diff --git a/src/client/sidechat/SideChatActions.tsx b/src/client/sidechat/SideChatActions.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/client/sidechat/SideChatActions.tsx
+@@ -0,0 +1,79 @@
++import { useEffect, useId, useRef, useState } from 'react'
++import { t } from '../locales.ts'
++import css from './sidechat.module.css'
++
++type Action = 'archive' | 'delete'
++
++export function SideChatActions({ disabled, visible, onAction }: {
++  disabled: boolean
++  visible: boolean
++  onAction(action: Action): Promise<void>
++}) {
++  const [stage, setStage] = useState<'actions' | 'confirm'>()
++  const [busy, setBusy] = useState(false)
++  const [error, setError] = useState('')
++  const trigger = useRef<HTMLButtonElement>(null)
++  const controls = useRef<HTMLDivElement>(null)
++  const firstAction = useRef<HTMLButtonElement>(null)
++  const inFlight = useRef(false)
++  const id = useId()
++  const open = visible && stage !== undefined
++
++  useEffect(() => {
++    if (!visible && !busy) setStage(undefined)
++  }, [visible, busy])
++  useEffect(() => {
++    if (open && !busy) firstAction.current?.focus()
++  }, [open, busy, stage])
++  useEffect(() => {
++    if (!open || busy) return
++    const dismiss = (event: PointerEvent) => {
++      if (event.target instanceof Node && !controls.current?.contains(event.target)) setStage(undefined)
++    }
++    document.addEventListener('pointerdown', dismiss, true)
++    return () => document.removeEventListener('pointerdown', dismiss, true)
++  }, [open, busy])
++
++  async function run(action: Action): Promise<void> {
++    if (disabled || inFlight.current) return
++    inFlight.current = true
++    setError('')
++    setBusy(true)
++    try {
++      await onAction(action)
++      setStage(undefined)
++    } catch (failure) {
++      setError(failure instanceof Error ? failure.message : t('manageFailed'))
++    } finally {
++      inFlight.current = false
++      setBusy(false)
++    }
++  }
++
++  return <div ref={controls} onKeyDown={event => {
++    if (!open || busy || event.key !== 'Escape') return
++    event.stopPropagation()
++    setStage(undefined)
++    trigger.current?.focus()
++  }}>
++    <button type="button" ref={trigger} className={`${css.nativeAction} ${css.manageTrigger}`}
++      aria-label={t('manageSideChat')} title={t('manageSideChat')} aria-expanded={open} aria-controls={open ? id : undefined}
++      disabled={busy} onClick={() => { setError(''); setStage(open ? undefined : 'actions') }}>
++      <span aria-hidden="true">···</span>
++    </button>
++    {open && <div id={id} role="region" aria-label={t('manageSideChat')} className={`${css.closedPanel} ${css.managePanel}`} aria-busy={busy}>
++      {stage === 'actions' ? <>
++        <button type="button" ref={firstAction} className={css.nativeAction} disabled={disabled || busy} onClick={() => void run('archive')}>{t('archiveSideChat')}</button>
++        <button type="button" className={`${css.nativeAction} ${css.manageDanger}`} disabled={disabled || busy} onClick={() => { setError(''); setStage('confirm') }}>{t('deleteSideChat')}</button>
++      </> : <>
++        <p className={css.manageText}>{t('confirmDeleteSideChat')}</p>
++        <div className={css.manageConfirm}>
++          <button type="button" ref={firstAction} className={css.nativeAction} disabled={busy} onClick={() => { setError(''); setStage('actions') }}>{t('cancelSideChatAction')}</button>
++          <button type="button" className={`${css.nativeAction} ${css.manageDanger}`} disabled={disabled || busy} onClick={() => void run('delete')}>{t('deleteSideChat')}</button>
++        </div>
++      </>}
++      {disabled && <p className={css.manageText}>{t('manageSideChatBusy')}</p>}
++      {error && <p role="alert" className={css.manageText}>{error}</p>}
++    </div>}
++  </div>
++}
+diff --git a/src/client/sidechat/manage.ts b/src/client/sidechat/manage.ts
+new file mode 100644
+--- /dev/null
++++ b/src/client/sidechat/manage.ts
+@@ -0,0 +1,43 @@
++import type { Context } from '../host/contracts.ts'
++import { rootContext } from '../host/sidebar.ts'
++import { currentSessionIdOf } from '../host/currentSession.ts'
++import { t } from '../locales.ts'
++import { finishSideChat } from './recentClosed.ts'
++
++interface DeleteResult {
++  id: string
++  status: 'ok' | 'skipped' | 'failed'
++  reason?: string
++}
++
++export async function manageSideChat(ctx: Context, parentId: string, childId: string, action: 'archive' | 'delete'): Promise<void> {
++  if (parentId === childId || currentSessionIdOf(ctx) !== parentId) throw new Error(t('manageFailed'))
++  const owner = rootContext(ctx)
++  if (owner.sessions.binding(childId)?.session.getSnapshot().running) throw new Error(t('manageRunning'))
++
++  if (action === 'archive') {
++    await owner.workspaces.archiveSession(childId)
++  } else {
++    const canonicalId = childId.startsWith('session-') ? childId : `session-${childId}`
++    const response = await fetch('api/dsh-session-archive/delete', {
++      method: 'POST',
++      headers: { 'content-type': 'application/json' },
++      body: JSON.stringify({ ids: [canonicalId], currentSessionId: parentId, expectedTotal: 1 }),
++      signal: AbortSignal.timeout(45_000),
++    })
++    if (response.status === 409) throw new Error(t('manageDeleteBlocked'))
++    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
++      throw new Error(t('manageDeleteUnavailable'))
++    }
++    const data = await response.json() as { results?: DeleteResult[] }
++    const result = Array.isArray(data.results) && data.results.length === 1 ? data.results[0] : undefined
++    if (!result || result.id !== canonicalId) throw new Error(t('manageFailed'))
++    if (result.status !== 'ok') {
++      if (result.reason === 'attached') throw new Error(t('manageAttached'))
++      if (result.reason === 'running') throw new Error(t('manageRunning'))
++      if (result.reason === 'family-protected') throw new Error(t('manageDeleteBlocked'))
++      throw new Error(t('manageFailed'))
++    }
++  }
++  finishSideChat(parentId, childId)
++}
+diff --git a/src/client/sidechat/model.ts b/src/client/sidechat/model.ts
+--- a/src/client/sidechat/model.ts
++++ b/src/client/sidechat/model.ts
+@@ -22,4 +22,5 @@
+   /** 面板归属的主会话（metaStore 初始记录的 sessionId）。 */
+   parentSessionId: string
++  makeDefault?: boolean
+   /** 首开待投递草稿。 */
+   pendingDraft?: string
+@@ -64,4 +65,5 @@
+   /** fork 来源主会话 id（面板归属校验用；面板天然落在其 sidebar 状态里）。 */
+   parentSessionId?: string
++  makeDefault?: boolean
+   /** 桥接（WI-03 划选提问）写入的待注入草稿；面板应用后清除。 */
+   pendingDraft?: string
+@@ -90,4 +92,5 @@
+   if (typeof raw.pendingDraft === 'string' && raw.pendingDraft !== '') out.pendingDraft = raw.pendingDraft
+   if (typeof raw.boundarySeq === 'number' && Number.isFinite(raw.boundarySeq)) out.boundarySeq = raw.boundarySeq
++  if (raw.makeDefault === true) out.makeDefault = true
+   if (raw.forkedMidTurn === true) out.forkedMidTurn = true
+   if (raw.snapshotOnly === true) out.snapshotOnly = true
+diff --git a/src/client/sidechat/lifecycle.ts b/src/client/sidechat/lifecycle.ts
+--- a/src/client/sidechat/lifecycle.ts
++++ b/src/client/sidechat/lifecycle.ts
+@@ -113,4 +113,13 @@
+       await reference?.ready
+       const binding = reference?.binding ?? ctx.sessions.binding(forked)
++      if (binding) {
++        try {
++          const row = owner.sessions.list.getSnapshot().byId?.[parentSessionId]
++          const parentTitle = (row?.title?.trim() || row?.displayTitle?.trim() || '').replace(/^(?:【侧聊】\s*)+/, '')
++          const title = parentTitle ? `【侧聊】${parentTitle}` : '【侧聊】新会话'
++          const result = await binding.session.rename(title)
++          if (result && typeof result === 'object' && 'ok' in result && !result.ok) console.warn('[dsh-sidenote] 侧聊标题未保存')
++        } catch (error) { console.warn('[dsh-sidenote] 设置侧聊标题失败', error) }
++      }
+       await openSessionWindow(binding?.session)
+       boundarySeq = inheritedBoundarySource(binding?.session)?.getSnapshot()
+@@ -185,4 +194,5 @@
+       createdAt: direct.createdAt,
+       ...(direct.runId !== undefined ? { runId: direct.runId } : {}),
++      ...(direct.awaitingStart && next.childId === undefined ? { awaitingStart: true } : {}),
+     })
+     return
+diff --git a/src/client/sidechat/metaStore.ts b/src/client/sidechat/metaStore.ts
+--- a/src/client/sidechat/metaStore.ts
++++ b/src/client/sidechat/metaStore.ts
+@@ -27,4 +27,7 @@
+   /** fork 出的子会话（首开 fork 完成后登记）。 */
+   readonly childId?: string
++  /** 新版尚未开始的标签，可恢复为空面板。 */
++  readonly awaitingStart?: boolean
++  readonly makeDefault?: boolean
+   readonly parentSessionId?: string
+   /** 待投递草稿（面板 composer 就绪后应用并清除）。 */
+@@ -91,4 +94,6 @@
+     sessionId: r.sessionId,
+     ...(typeof r.childId === 'string' ? { childId: r.childId } : {}),
++    ...(r.awaitingStart === true ? { awaitingStart: true } : {}),
++    ...(r.makeDefault === true ? { makeDefault: true } : {}),
+     ...(typeof r.parentSessionId === 'string' ? { parentSessionId: r.parentSessionId } : {}),
+     ...(typeof r.pendingDraft === 'string' ? { pendingDraft: r.pendingDraft } : {}),
+diff --git a/src/client/sidechat/native-tab.tsx b/src/client/sidechat/native-tab.tsx
+--- a/src/client/sidechat/native-tab.tsx
++++ b/src/client/sidechat/native-tab.tsx
+@@ -60,4 +60,5 @@
+   return {
+     parentSessionId: p.parentSessionId,
++    ...(p.makeDefault === true ? { makeDefault: true } : {}),
+     ...(typeof p.pendingDraft === 'string' && p.pendingDraft !== '' ? { pendingDraft: p.pendingDraft } : {}),
+     ...(typeof p.childId === 'string' && p.childId !== '' ? { childId: p.childId } : {}),
+@@ -104,4 +105,5 @@
+     sessionId,
+     ...(params?.childId !== undefined ? { childId: params.childId } : {}),
++    ...(params?.makeDefault ? { makeDefault: true } : {}),
+     parentSessionId: params?.parentSessionId ?? sessionId,
+     ...(params?.pendingDraft !== undefined ? { pendingDraft: params.pendingDraft } : {}),
+@@ -181,5 +183,5 @@
+   }
+ 
+-  if (isRestoredNativeTab(nativeTab) && !meta.childId) return <div role="alert" className={css.errorRow}>{t('sideRestoreMissing')}</div>
++  if (isRestoredNativeTab(nativeTab) && !meta.childId && !meta.awaitingStart) return <div role="alert" className={css.errorRow}>{t('sideRestoreMissing')}</div>
+ 
+   return (
+diff --git a/src/client/sidechat/native.ts b/src/client/sidechat/native.ts
+--- a/src/client/sidechat/native.ts
++++ b/src/client/sidechat/native.ts
+@@ -99,4 +99,5 @@
+   readonly drafts: string[]
+   readonly childId?: string
++  readonly makeDefault?: boolean
+ }
+ 
+@@ -105,6 +106,6 @@
+ 
+ /** 标记一次已发起、面板尚未注册的 native 打开（create/reopen 铸造后调用）。 */
+-export function markSideChatOpening(sessionId: string, tabId = '', childId?: string): OpeningMark {
+-  const mark: OpeningMark = { at: Date.now(), drafts: [], childId }
++export function markSideChatOpening(sessionId: string, tabId = '', childId?: string, makeDefault?: boolean): OpeningMark {
++  const mark: OpeningMark = { at: Date.now(), drafts: [], childId, makeDefault }
+   openings.set(openingKey(sessionId, tabId), mark)
+   return mark
+diff --git a/src/client/sidechat/open.ts b/src/client/sidechat/open.ts
+--- a/src/client/sidechat/open.ts
++++ b/src/client/sidechat/open.ts
+@@ -16,4 +16,5 @@
+ import { readSideChatMeta, storedSideChatMetas } from './metaStore.ts'
+ import { sideChatTitleOf } from './identity.ts'
++import { defaultSideChat, dropClosedSideChat, isFinishedSideChat, listClosedSideChats, setDefaultSideChat, sideChatEntry } from './recentClosed.ts'
+ import { t } from '../locales.ts'
+ 
+@@ -51,5 +52,5 @@
+   const created = sideChatTabsOf(ctx, sessionId).find(tab => !before.has(tab.id))
+   if (!created) return false
+-  markSideChatOpening(sessionId, created.id, params.childId)
++  markSideChatOpening(sessionId, created.id, params.childId, params.makeDefault)
+   return true
+ }
+@@ -89,5 +90,9 @@
+     if (currentSessionIdOf(ctx) !== sessionId) return false
+     const target = sideChatTargetTab(ctx, sessionId)
+-    if (!target) return openDirectTab(ctx, sessionId, { parentSessionId: sessionId, ...(draftText ? { pendingDraft: draftText } : {}) })
++    if (!draftText || !target) {
++      const opened = openDefaultSideChat(ctx, sessionId, target, draftText)
++      if (opened !== undefined) return opened
++    }
++    if (!target) return false
+     if (draftText) {
+       const live = liveSideChat(target.id, sessionId)
+@@ -100,4 +105,34 @@
+     return false
+   }
++}
++
++/** 返回 undefined 时继续聚焦升级前已经打开的侧聊。 */
++function openDefaultSideChat(ctx: Context, sessionId: string, target: ReturnType<typeof sideChatTargetTab>, draftText?: string): boolean | undefined {
++  const saved = defaultSideChat(sessionId)
++  const entry = saved === undefined && !target ? recentSideChatsOf(ctx, sessionId)[0] : saved
++  if (entry && reusableSideChat(ctx, entry.childId)) {
++    if (!reopenSideChat(ctx, sessionId, entry.childId, { topic: entry.topic, savedMeta: entry.savedMeta, pendingDraft: draftText })) return false
++    if (saved === undefined) setDefaultSideChat(sessionId, entry)
++    dropClosedSideChat(sessionId, entry.childId)
++    return true
++  }
++
++  const preparing = sideChatTabsOf(ctx, sessionId).find(tab =>
++    !tab.meta?.childId && (tab.meta?.makeDefault || sideChatOpening(sessionId, tab.id)?.makeDefault))
++  if (preparing) {
++    if (draftText) {
++      const live = liveSideChat(preparing.id, sessionId)
++      if (live) live.seedDraft(draftText)
++      else (sideChatOpening(sessionId, preparing.id) ?? markSideChatOpening(sessionId, preparing.id, undefined, true)).drafts.push(draftText)
++    }
++    return focusNativeTab(ctx, preparing.id)
++  }
++  if (saved === undefined && target) {
++    const adopted = sideChatEntry(target.id, target.title, target.meta)
++    if (adopted) setDefaultSideChat(sessionId, adopted)
++    return undefined
++  }
++  if (saved) setDefaultSideChat(sessionId, null)
++  return openDirectTab(ctx, sessionId, { parentSessionId: sessionId, makeDefault: true, ...(draftText ? { pendingDraft: draftText } : {}) })
+ }
+ 
+@@ -233,5 +268,27 @@
+  * 铸造的是无 topic 的新记录，身份丢一次关闭就回不来了。
+  */
+-export function reopenSideChat(ctx: Context, sessionId: string, childId: string, opts?: { title?: string, topic?: string, savedMeta?: SideChatMeta & { number?: number } }): boolean {
++function reusableSideChat(ctx: Context, childId: string): boolean {
++  if (isFinishedSideChat(childId)) return false
++  const list = ctx.sessions?.list.getSnapshot()
++  return list?.phase !== 'ready' || !list.byId || !!list.byId[childId]
++}
++
++export function recentSideChatsOf(ctx: Context, sessionId: string) {
++  return listClosedSideChats(sessionId).filter(entry => entry.parentSessionId === sessionId && reusableSideChat(ctx, entry.childId))
++}
++
++export function reopenClosedSideChat(ctx: Context, sessionId: string, childId: string): boolean {
++  const entry = recentSideChatsOf(ctx, sessionId).find(item => item.childId === childId)
++  if (!entry) return false
++  if (!reopenSideChat(ctx, sessionId, childId, {
++    ...(entry.topic !== undefined ? { topic: entry.topic } : {}),
++    ...(entry.savedMeta !== undefined ? { savedMeta: entry.savedMeta } : {}),
++  })) return false
++  dropClosedSideChat(sessionId, childId)
++  return true
++}
++
++export function reopenSideChat(ctx: Context, sessionId: string, childId: string, opts?: { title?: string, topic?: string, savedMeta?: SideChatMeta & { number?: number }, pendingDraft?: string }): boolean {
++  if (isFinishedSideChat(childId)) return false
+   if (directLeg(ctx)) {
+     try {
+@@ -240,7 +297,15 @@
+         sideChatOpening(sessionId, tab.id)?.childId === childId ||
+         tab.meta?.childId === childId)
+-      if (existing) return focusNativeTab(ctx, existing.id)
++      if (existing) {
++        if (opts?.pendingDraft) {
++          const live = liveSideChat(existing.id, sessionId)
++          if (live) live.seedDraft(opts.pendingDraft)
++          else (sideChatOpening(sessionId, existing.id) ?? markSideChatOpening(sessionId, existing.id, childId)).drafts.push(opts.pendingDraft)
++        }
++        return focusNativeTab(ctx, existing.id)
++      }
+       return openDirectTab(ctx, sessionId, {
+         parentSessionId: sessionId, childId,
++        ...(opts?.pendingDraft ? { pendingDraft: opts.pendingDraft } : {}),
+         ...(opts?.savedMeta !== undefined ? { savedMeta: opts.savedMeta } : {}),
+         ...(opts?.topic !== undefined ? { topic: opts.topic } : {}),
+diff --git a/src/client/sidechat/recentClosed.ts b/src/client/sidechat/recentClosed.ts
+--- a/src/client/sidechat/recentClosed.ts
++++ b/src/client/sidechat/recentClosed.ts
+@@ -22,4 +22,37 @@
+ const KEY_PREFIX = 'dsh-sidenote:closed-side:v1:'
+ const CAP = 5
++const DEFAULT_PREFIX = 'dsh-sidenote:default-side:v1:'
++const defaults = new Map<string, ClosedSideEntry | null>()
++const retired = new Set<string>()
++const RETIRED_PREFIX = 'dsh-sidenote:finished-side:v1:'
++
++/** undefined 表示旧版本尚未选定默认侧聊，null 表示下次应新建。 */
++export function defaultSideChat(parentId: string): ClosedSideEntry | null | undefined {
++  try {
++    const raw = localStorage.getItem(DEFAULT_PREFIX + parentId)
++    if (raw !== null) {
++      const entry = JSON.parse(raw) as ClosedSideEntry | null
++      return entry === null || entry?.parentSessionId === parentId && typeof entry.childId === 'string' ? entry : undefined
++    }
++    return undefined
++  } catch { return defaults.get(parentId) }
++}
++
++export function setDefaultSideChat(parentId: string, entry: ClosedSideEntry | null): void {
++  defaults.set(parentId, entry)
++  try { localStorage.setItem(DEFAULT_PREFIX + parentId, JSON.stringify(entry)) } catch { /* 使用本窗口的备用值。 */ }
++}
++
++export function finishSideChat(parentId: string, childId: string): void {
++  retired.add(childId)
++  try { localStorage.setItem(RETIRED_PREFIX + childId, '1') } catch { /* 当前窗口仍保留状态。 */ }
++  if (defaultSideChat(parentId)?.childId === childId) setDefaultSideChat(parentId, null)
++  dropClosedSideChat(parentId, childId)
++}
++
++export function isFinishedSideChat(childId: string): boolean {
++  if (retired.has(childId)) return true
++  try { return localStorage.getItem(RETIRED_PREFIX + childId) === '1' } catch { return false }
++}
+ 
+ function readAll(storageKey: string): ClosedSideEntry[] {
+@@ -52,10 +85,23 @@
+ export function rememberSideChat(tabId: string, title: string, meta: unknown): void {
+   const current = parseSideChatMeta(meta)
+-  if (!current.childId || !current.parentSessionId) return
+-  recordClosedSideChat(current.parentSessionId, {
++  const entry = sideChatEntry(tabId, title, meta)
++  if (!entry) return
++  rememberDefaultSideChat(entry, current.makeDefault === true)
++  recordClosedSideChat(entry.parentSessionId, entry)
++}
++
++export function rememberDefaultSideChat(entry: ClosedSideEntry, claim: boolean): void {
++  const current = defaultSideChat(entry.parentSessionId)
++  if (current?.childId === entry.childId || (claim && !current)) setDefaultSideChat(entry.parentSessionId, entry)
++}
++
++export function sideChatEntry(tabId: string, title: string, meta: unknown): ClosedSideEntry | undefined {
++  const current = parseSideChatMeta(meta)
++  if (!current.childId || !current.parentSessionId || isFinishedSideChat(current.childId)) return
++  return {
+     childId: current.childId, parentSessionId: current.parentSessionId, tabId, title,
+     savedMeta: { ...current, number: (meta as { number?: number }).number },
+     ...(current.topic ? { topic: current.topic } : {}), closedAt: Date.now(),
+-  })
++  }
+ }
+ 
+diff --git a/src/client/sidechat/slash.ts b/src/client/sidechat/slash.ts
+--- a/src/client/sidechat/slash.ts
++++ b/src/client/sidechat/slash.ts
+@@ -3,6 +3,5 @@
+ import { canForkFrom, collectSideTabs } from './model.ts'
+ import { betterSidebarOf, directNativeLeg, focusNativeTab } from './native.ts'
+-import { createSideChat, reopenSideChat, sideChatTabsOf } from './open.ts'
+-import { dropClosedSideChat, listClosedSideChats } from './recentClosed.ts'
++import { createSideChat, reopenClosedSideChat, recentSideChatsOf, sideChatTabsOf } from './open.ts'
+ import { formatClosedAt, sideChatTitleOf } from './identity.ts'
+ import { t } from '../locales.ts'
+@@ -74,5 +73,5 @@
+         }
+         const openChildren = new Set(lives.map(tab => tab.meta?.childId))
+-        for (const entry of listClosedSideChats(session.sessionId)) {
++        for (const entry of recentSideChatsOf(ctx, session.sessionId)) {
+           if (openChildren.has(entry.childId)) continue
+           options.push({
+@@ -99,14 +98,5 @@
+         }
+         if (option.id.startsWith('reopen:')) {
+-          const childId = option.id.slice('reopen:'.length)
+-          // topic 随重开恢复（Delivery_05）：option 只带 id，回查登记处取条目。
+-          const entry = listClosedSideChats(session.sessionId).find(e => e.childId === childId)
+-          const opts = entry === undefined ? undefined : {
+-            ...(entry.topic !== undefined ? { topic: entry.topic } : {}),
+-            ...(entry.savedMeta !== undefined ? { savedMeta: entry.savedMeta } : {}),
+-          }
+-          if (reopenSideChat(ctx, session.sessionId, childId, opts)) {
+-            dropClosedSideChat(session.sessionId, childId)
+-          }
++          reopenClosedSideChat(ctx, session.sessionId, option.id.slice('reopen:'.length))
+         }
+       },
+diff --git a/tests/sidechat-manage.spec.tsx b/tests/sidechat-manage.spec.tsx
+new file mode 100644
+--- /dev/null
++++ b/tests/sidechat-manage.spec.tsx
+@@ -0,0 +1,72 @@
++// @vitest-environment jsdom
++import { act } from 'react'
++import { createRoot } from 'react-dom/client'
++import { afterEach, beforeEach, expect, it, vi } from 'vitest'
++import type { Context } from '../src/client/host/contracts.ts'
++import { t } from '../src/client/locales.ts'
++import { SideChatActions } from '../src/client/sidechat/SideChatActions.tsx'
++import { manageSideChat } from '../src/client/sidechat/manage.ts'
++import { defaultSideChat, listClosedSideChats, recordClosedSideChat, setDefaultSideChat } from '../src/client/sidechat/recentClosed.ts'
++
++beforeEach(() => { localStorage.clear(); Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }) })
++afterEach(() => vi.unstubAllGlobals())
++
++function fixture(childId: string) {
++  const parentId = 'parent'
++  const archiveSession = vi.fn(async () => {})
++  const ctx = {
++    sessions: { binding: () => undefined, list: { getSnapshot: () => ({ current: parentId }) } },
++    workspaces: { archiveSession }, get: () => undefined,
++  } as unknown as Context
++  const entry = { parentSessionId: parentId, childId, title: 'Side', closedAt: 1 }
++  setDefaultSideChat(parentId, entry)
++  recordClosedSideChat(parentId, entry)
++  return { ctx, parentId, archiveSession }
++}
++
++it('归档成功后解除默认绑定并移除恢复入口', async () => {
++  const { ctx, parentId, archiveSession } = fixture('archived-child')
++  await manageSideChat(ctx, parentId, 'archived-child', 'archive')
++  expect(archiveSession).toHaveBeenCalledWith('archived-child')
++  expect(defaultSideChat(parentId)).toBeNull()
++  expect(listClosedSideChats(parentId)).toEqual([])
++})
++
++it('永久删除请求只允许一条，宿主仍持有时保留默认绑定和恢复记录', async () => {
++  const childId = 'session-delete-child'
++  const { ctx, parentId } = fixture(childId)
++  const respond = (status: string, reason?: string) => new Response(JSON.stringify({ results: [{ id: childId, status, reason }] }), { headers: { 'content-type': 'application/json' } })
++  const fetchMock = vi.fn().mockResolvedValueOnce(respond('skipped', 'attached')).mockResolvedValueOnce(respond('ok'))
++  vi.stubGlobal('fetch', fetchMock)
++  await expect(manageSideChat(ctx, parentId, childId, 'delete')).rejects.toThrow(t('manageAttached'))
++  expect(defaultSideChat(parentId)?.childId).toBe(childId)
++  expect(listClosedSideChats(parentId)).toHaveLength(1)
++  const [url, init] = fetchMock.mock.calls[0]!
++  expect(url).toBe('api/dsh-session-archive/delete')
++  expect(JSON.parse(init.body)).toEqual({ ids: [childId], currentSessionId: parentId, expectedTotal: 1 })
++  await manageSideChat(ctx, parentId, childId, 'delete')
++  expect(defaultSideChat(parentId)).toBeNull()
++  expect(listClosedSideChats(parentId)).toEqual([])
++})
++
++it('菜单中的永久删除先展示确认，取消后没有删除请求', async () => {
++  const onAction = vi.fn(async () => {})
++  const mount = document.body.appendChild(document.createElement('div'))
++  const root = createRoot(mount)
++  const click = (label: string) => [...mount.querySelectorAll('button')].find(button => button.textContent === label)!.click()
++  try {
++    act(() => root.render(<SideChatActions disabled={false} visible onAction={onAction} />))
++    act(() => mount.querySelector('button')!.click())
++    act(() => click(t('deleteSideChat')))
++    expect(mount.textContent).toContain(t('confirmDeleteSideChat'))
++    expect(onAction).not.toHaveBeenCalled()
++    act(() => click(t('cancelSideChatAction')))
++    expect(onAction).not.toHaveBeenCalled()
++    act(() => click(t('deleteSideChat')))
++    await act(async () => click(t('deleteSideChat')))
++    expect(onAction).toHaveBeenCalledExactlyOnceWith('delete')
++  } finally {
++    act(() => root.unmount())
++    mount.remove()
++  }
++})
+diff --git a/tests/sidechat-open-direct.spec.ts b/tests/sidechat-open-direct.spec.ts
+--- a/tests/sidechat-open-direct.spec.ts
++++ b/tests/sidechat-open-direct.spec.ts
+@@ -6,4 +6,5 @@
+ import { createSideChat, openOrFocusSideChat, reopenSideChat, sideChatTargetTitle } from '../src/client/sidechat/open.ts'
+ import { writeSideChatMeta } from '../src/client/sidechat/metaStore.ts'
++import { defaultSideChat, finishSideChat, recordClosedSideChat, rememberSideChat, setDefaultSideChat } from '../src/client/sidechat/recentClosed.ts'
+ 
+ const SESSION = 'sess-1'
+@@ -65,6 +66,37 @@
+   writeSideChatMeta({ tabId: 'ghost', sessionId: SESSION, number: 9, createdAt: 1 })
+   expect(openOrFocusSideChat(ctx, SESSION, 'new draft')).toBe(true)
+-  expect(face.openTab).toHaveBeenCalledWith(SIDE_TAB_TYPE, { params: { parentSessionId: SESSION, pendingDraft: 'new draft' } })
++  expect(face.openTab).toHaveBeenCalledWith(SIDE_TAB_TYPE, { params: { parentSessionId: SESSION, makeDefault: true, pendingDraft: 'new draft' } })
+   expect(face.focus).not.toHaveBeenCalledWith('ghost')
++})
++
++it('同一个主会话总是复用默认侧聊，归档后创建新默认', () => {
++  const { ctx, face, add, tabs } = fixture()
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(face.openTab).toHaveBeenCalledExactlyOnceWith(SIDE_TAB_TYPE, { params: { parentSessionId: SESSION, makeDefault: true } })
++  const metadata = { childId: 'default', parentSessionId: SESSION, makeDefault: true, topic: '原话题' }
++  rememberSideChat('tab-1', '默认侧聊', metadata)
++  tabs.pop()
++  add('additional', 'extra')
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(face.openTab).toHaveBeenLastCalledWith(SIDE_TAB_TYPE, { params: expect.objectContaining({ childId: 'default', topic: '原话题' }) })
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(face.openTab).toHaveBeenCalledTimes(2)
++  finishSideChat(SESSION, 'default')
++  rememberSideChat('tab-2', '原会话', metadata)
++  expect(defaultSideChat(SESSION)).toBeNull()
++  tabs.pop()
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(face.openTab).toHaveBeenLastCalledWith(SIDE_TAB_TYPE, { params: { parentSessionId: SESSION, makeDefault: true } })
++})
++
++it('升级后沿用最近关闭的原侧聊，并保持主会话隔离', () => {
++  const { ctx, face } = fixture()
++  const existing = { childId: 'last', parentSessionId: SESSION, title: 'Last', closedAt: 1 }
++  recordClosedSideChat(SESSION, existing)
++  setDefaultSideChat('unrelated', { ...existing, parentSessionId: 'unrelated', childId: 'other-child' })
++  expect(openOrFocusSideChat(ctx, SESSION)).toBe(true)
++  expect(face.openTab).toHaveBeenLastCalledWith(SIDE_TAB_TYPE, { params: { parentSessionId: SESSION, childId: 'last' } })
++  expect(defaultSideChat(SESSION)).toEqual(existing)
+ })
+ 
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -68,4 +68,6 @@
+ ## 用起来顺手的细节
+ 
++同一个主会话点「侧边」会打开默认侧聊，关闭后再次打开可接着聊。点 `+` 可新建其他侧聊，窗口顶部的「最近关闭」可重开、归档或删除最近 5 条关闭的侧聊。用「保存为正式会话」旁的 `···` 主动归档或永久删除当前侧聊。归档和删除默认侧聊后，下次点「侧边」会创建一条新的。
++
+ | 你关心的事 | Sidenote 如何处理 |
+ |---|---|
+diff --git a/README_EN.md b/README_EN.md
+--- a/README_EN.md
++++ b/README_EN.md
+@@ -68,4 +68,6 @@
+ ## Details that keep work moving
+ 
++Use **Side** to open or resume the default side chat for the current conversation. Use `+` to create a separate chat, or **Recently closed** to reopen, archive, or delete one of the last five closed chats. The `···` menu next to **Save as session** offers archiving and permanent deletion. After archiving or deleting the default side chat, **Side** creates a new one.
++
+ | What matters | How Sidenote handles it |
+ |---|---|
+diff --git a/src/client/locales.ts b/src/client/locales.ts
+--- a/src/client/locales.ts
++++ b/src/client/locales.ts
+@@ -149,4 +149,23 @@
+   cmdFocusDetail: 'Existing side chat',
+   cmdReopen: 'Reopen "{title}"',
++  recentClosed: 'Recently closed',
++  manageSideChat: 'Manage side chat',
++  archiveSideChat: 'Archive side chat',
++  deleteSideChat: 'Permanently delete side chat',
++  confirmDeleteSideChat: 'Permanently delete this side chat and its messages? This cannot be undone.',
++  cancelSideChatAction: 'Cancel',
++  archiveSideChatDone: 'Side chat archived',
++  deleteSideChatDone: 'Side chat deleted',
++  manageSideChatBusy: 'Finish the current task or clear pending input first.',
++  manageRunning: 'This side chat is running. Try again when it finishes.',
++  manageAttached: 'The host still has this side chat open. You can archive it now and delete it from Session Archive once the host has released it.',
++  manageDeleteBlocked: 'Deletion was blocked because this session has related sessions or another operation is in progress.',
++  manageDeleteUnavailable: 'Permanent deletion requires the Session Archive service on this host.',
++  manageFailed: 'Could not complete this side chat action.',
++  recentClosedEmpty: 'No recently closed side chats in this conversation.',
++  recentClosedReopen: 'Reopen',
++  recentClosedArchive: 'Archive',
++  recentClosedDelete: 'Delete',
++  recentClosedFailed: 'Could not reopen this side chat. Please try again.',
+   closedJustNow: 'Closed just now',
+   closedMinutesAgo: 'Closed {n} min ago',
+@@ -410,4 +429,23 @@
+   cmdFocusDetail: '已存在的侧边聊天',
+   cmdReopen: '重开「{title}」',
++  recentClosed: '最近关闭',
++  manageSideChat: '管理侧聊',
++  archiveSideChat: '归档侧聊',
++  deleteSideChat: '永久删除侧聊',
++  confirmDeleteSideChat: '永久删除这条侧聊及其聊天记录？此操作不可撤销。',
++  cancelSideChatAction: '取消',
++  archiveSideChatDone: '侧聊已归档',
++  deleteSideChatDone: '侧聊已删除',
++  manageSideChatBusy: '请先结束当前任务或清空待发送内容。',
++  manageRunning: '这条侧聊正在运行，请在任务结束后重试。',
++  manageAttached: 'DSH 仍持有这条侧聊。可以先归档，等释放后再到「会话归档」中删除。',
++  manageDeleteBlocked: '这条侧聊有其他关联会话，或清理服务正在执行另一项操作，暂时无法删除。',
++  manageDeleteUnavailable: '永久删除需要当前宿主的「会话归档」服务。',
++  manageFailed: '侧聊操作未完成。',
++  recentClosedEmpty: '当前主会话没有最近关闭的侧聊',
++  recentClosedReopen: '重开',
++  recentClosedArchive: '归档',
++  recentClosedDelete: '删除',
++  recentClosedFailed: '未能重开这条侧聊，请重试。',
+   closedJustNow: '刚刚关闭',
+   closedMinutesAgo: '{n} 分钟前关闭',
+diff --git a/src/client/sidechat/RecentlyClosed.tsx b/src/client/sidechat/RecentlyClosed.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/client/sidechat/RecentlyClosed.tsx
+@@ -0,0 +1,144 @@
++import { useEffect, useId, useRef, useState } from 'react'
++import type { Context } from '../host/contracts.ts'
++import { IconChevronDownOutline14, IconClockOutline16 } from '../host/icons.ts'
++import { t } from '../locales.ts'
++import { formatClosedAt } from './identity.ts'
++import { liveSideChatsOf } from './native.ts'
++import { manageSideChat } from './manage.ts'
++import { reopenClosedSideChat, recentSideChatsOf, sideChatTabsOf } from './open.ts'
++import type { ClosedSideEntry } from './recentClosed.ts'
++import css from './sidechat.module.css'
++
++function availableEntries(ctx: Context, parentId: string, childId?: string): readonly ClosedSideEntry[] {
++  const openIds = new Set(childId ? [childId] : [])
++  for (const tab of sideChatTabsOf(ctx, parentId)) if (tab.meta?.childId) openIds.add(tab.meta.childId)
++  for (const tab of liveSideChatsOf(parentId)) {
++    const openChild = tab.readStatus().childId
++    if (openChild) openIds.add(openChild)
++  }
++  return recentSideChatsOf(ctx, parentId).filter(entry => !openIds.has(entry.childId))
++}
++
++export function RecentlyClosed({ ctx, parentId, childId, visible }: {
++  ctx: Context
++  parentId: string
++  childId?: string
++  visible: boolean
++}) {
++  const [entries, setEntries] = useState<readonly ClosedSideEntry[]>()
++  const [error, setError] = useState<{ childId: string; message: string }>()
++  const [confirmId, setConfirmId] = useState<string>()
++  const [busy, setBusy] = useState(false)
++  const inFlight = useRef(false)
++  const container = useRef<HTMLDivElement>(null)
++  const trigger = useRef<HTMLButtonElement>(null)
++  const cancel = useRef<HTMLButtonElement>(null)
++  const panel = useRef<HTMLDivElement>(null)
++  const id = useId()
++  const open = visible && entries !== undefined
++
++  useEffect(() => {
++    if (!visible) {
++      setEntries(undefined)
++      setConfirmId(undefined)
++    }
++  }, [visible])
++
++  useEffect(() => {
++    if (open && confirmId) cancel.current?.focus()
++  }, [open, confirmId])
++
++  async function manage(entry: ClosedSideEntry, action: 'archive' | 'delete'): Promise<void> {
++    if (inFlight.current) return
++    setError(undefined)
++    if (!availableEntries(ctx, parentId, childId).some(current => current.childId === entry.childId)) {
++      setConfirmId(undefined)
++      setEntries(availableEntries(ctx, parentId, childId))
++      panel.current?.focus()
++      return
++    }
++    inFlight.current = true
++    setBusy(true)
++    try {
++      await manageSideChat(ctx, parentId, entry.childId, action)
++      setConfirmId(undefined)
++      setEntries(current => current && availableEntries(ctx, parentId, childId))
++      panel.current?.focus()
++    } catch (failure) {
++      setError({ childId: entry.childId, message: failure instanceof Error ? failure.message : t('manageFailed') })
++    } finally {
++      inFlight.current = false
++      setBusy(false)
++    }
++  }
++
++  function cancelDelete(): void {
++    setConfirmId(undefined)
++    setError(undefined)
++    panel.current?.focus()
++  }
++
++  useEffect(() => {
++    if (!open) return
++    panel.current?.focus()
++    const dismiss = (event: PointerEvent) => {
++      if (!inFlight.current && event.target instanceof Node && !container.current?.contains(event.target)) {
++        setEntries(undefined)
++        setConfirmId(undefined)
++      }
++    }
++    document.addEventListener('pointerdown', dismiss, true)
++    return () => document.removeEventListener('pointerdown', dismiss, true)
++  }, [open])
++
++  return <div ref={container} className={css.closedControl} onKeyDown={event => {
++    if (!open || event.key !== 'Escape') return
++    event.stopPropagation()
++    if (inFlight.current) return
++    if (confirmId) { cancelDelete(); return }
++    setEntries(undefined)
++    trigger.current?.focus()
++  }}>
++    <button ref={trigger} type="button" className={`${css.nativeAction} ${css.closedTrigger}`}
++      aria-expanded={open} aria-controls={open ? id : undefined} disabled={busy} onClick={() => {
++        setError(undefined)
++        setConfirmId(undefined)
++        setEntries(open ? undefined : availableEntries(ctx, parentId, childId))
++      }}>
++      <span aria-hidden="true" className={css.closedClock}><IconClockOutline16 size={14} /></span>
++      {t('recentClosed')}
++      <IconChevronDownOutline14 size={12} />
++    </button>
++    {open && <div id={id} ref={panel} className={css.closedPanel} role="region" aria-label={t('recentClosed')} tabIndex={-1}>
++      <div className={css.closedPanelHead}>{t('recentClosed')}</div>
++      {entries.length === 0 ? <p className={css.closedEmpty}>{t('recentClosedEmpty')}</p> :
++        <ul className={css.closedList}>{entries.map(entry => <li key={entry.childId}>
++          <div className={css.closedItem}>
++            <span className={css.closedItemDetails}>
++              <span className={css.closedItemTitle} title={entry.topic ?? entry.title}>{entry.topic ?? entry.title}</span>
++              <span className={css.closedItemTime}>{formatClosedAt(entry.closedAt)}</span>
++            </span>
++            <div className={css.closedActions}>
++              <button type="button" className={`${css.nativeAction} ${css.closedReopen}`} disabled={busy || !!confirmId}
++                aria-label={t('cmdReopen', { title: entry.topic ?? entry.title })} onClick={() => {
++                  if (reopenClosedSideChat(ctx, parentId, entry.childId)) setEntries(undefined)
++                  else setError({ childId: entry.childId, message: t('recentClosedFailed') })
++                }}>{t('recentClosedReopen')}</button>
++              <button type="button" className={css.nativeAction} disabled={busy || !!confirmId}
++                onClick={() => void manage(entry, 'archive')}>{t('recentClosedArchive')}</button>
++              <button type="button" className={`${css.nativeAction} ${css.manageDanger}`} disabled={busy || !!confirmId}
++                onClick={() => { setError(undefined); setConfirmId(entry.childId) }}>{t('recentClosedDelete')}</button>
++            </div>
++          </div>
++          {confirmId === entry.childId && <div className={css.closedConfirm} role="group" aria-label={t('deleteSideChat')}>
++            <p className={css.manageText}>{t('confirmDeleteSideChat')}</p>
++            <div className={css.manageConfirm}>
++              <button type="button" ref={cancel} className={css.nativeAction} disabled={busy} onClick={cancelDelete}>{t('cancelSideChatAction')}</button>
++              <button type="button" className={`${css.nativeAction} ${css.manageDanger}`} disabled={busy} onClick={() => void manage(entry, 'delete')}>{t('deleteSideChat')}</button>
++            </div>
++          </div>}
++          {error?.childId === entry.childId && <div role="alert" className={css.manageText}>{error.message}</div>}
++        </li>)}</ul>}
++    </div>}
++  </div>
++}
+diff --git a/src/client/sidechat/sidechat.module.css b/src/client/sidechat/sidechat.module.css
+--- a/src/client/sidechat/sidechat.module.css
++++ b/src/client/sidechat/sidechat.module.css
+@@ -42,4 +42,6 @@
+ .reflowAction:disabled { cursor: default; color: var(--dsw-alias-state-business-primary); background: transparent; }
+ .nativeToolbar {
++  position: relative;
++  z-index: 2;
+   display: flex;
+   align-items: center;
+@@ -65,4 +67,40 @@
+ }
+ .nativeAction:disabled { opacity: .5; cursor: default; }
++.manageTrigger { min-width: 24px; font-size: 17px; line-height: 1; }
++.managePanel { width: min(272px, calc(100% - 24px)); display: grid; gap: 3px; }
++.managePanel > button { text-align: start; }
++.manageConfirm { display: flex; justify-content: flex-end; gap: 4px; }
++.manageText { margin: 4px; padding: 4px; font-size: 12px; overflow-wrap: anywhere; }
++.closedPanel .manageDanger { color: var(--dsw-alias-state-error-primary, #b42318); }
++.closedTrigger { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
++.closedClock { display: inline-flex; }
++.closedTrigger[aria-expanded='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
++.closedPanel {
++  position: absolute;
++  inset-inline-end: 12px;
++  top: calc(100% + 6px);
++  box-sizing: border-box;
++  width: min(324px, calc(100% - 24px));
++  max-height: min(338px, 60vh);
++  overflow: auto;
++  overscroll-behavior: contain;
++  border: 1px solid var(--dsw-alias-border-l1, #dce1e6);
++  border-radius: 10px;
++  padding: 6px;
++  color: var(--dsw-alias-label-primary);
++  background: var(--dsw-alias-bg-layer-1, #fff);
++  box-shadow: var(--dsw-elevation-panel, 0 8px 28px rgb(0 0 0 / 16%));
++}
++.closedPanelHead { padding: 7px 8px 9px; border-bottom: 1px solid var(--dsw-alias-border-l1, #dce1e6); font-size: 13px; font-weight: 600; }
++.closedList { list-style: none; padding: 4px 0 0; margin: 0; }
++.closedItem { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; }
++.closedActions { display: flex; flex: none; align-items: center; gap: 1px; }
++.closedActions button { font-size: 12px; padding-inline: 4px; white-space: nowrap; }
++.closedConfirm { padding: 3px 5px 5px; border-top: 1px solid var(--dsw-alias-border-l1, #dce1e6); }
++.closedItemDetails { display: grid; gap: 2px; min-width: 0; }
++.closedItemTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
++.closedItemTime, .closedEmpty { color: var(--dsw-alias-label-secondary, #657183); font-size: 11px; }
++.closedEmpty { margin: 0; padding: 9px 8px; }
++.closedReopen { flex: none; font-size: 12px; color: var(--dsw-alias-state-business-primary, #2455a7); }
+ .historyToggle { margin: 0; margin-inline-start: -6px; text-align: left; }
+ .stateScreen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px 16px; }
+@@ -72,6 +110,8 @@
+ .stateDetail, .errorRow { font-size: 13px; line-height: 1.6; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
+ .errorRow { padding: 8px 12px; }
+-.headerSide { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); padding: 4px 8px; cursor: pointer; font: inherit; font-size: 13px; line-height: 20px; }
+-.headerSide:hover, .headerSide:focus-visible { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
++/* 与同一标题操作区的「工作台」按钮对齐，不依赖其私有类名。 */
++.headerSide { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 9px; border: 1px solid var(--dsw-alias-border-l2, #d5d8dc); border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary, #737983); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
++.headerSide:hover { background: var(--dsw-alias-interactive-bg-hover, rgb(128 128 128 / 10%)); }
++.headerSide:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, #718bc2); outline-offset: 2px; }
+ .headerSide:disabled { opacity: .4; cursor: default; }
+ 
+diff --git a/tests/sidechat-recently-closed.spec.tsx b/tests/sidechat-recently-closed.spec.tsx
+new file mode 100644
+--- /dev/null
++++ b/tests/sidechat-recently-closed.spec.tsx
+@@ -0,0 +1,114 @@
++// @vitest-environment jsdom
++import { act } from 'react'
++import { createRoot } from 'react-dom/client'
++import { afterEach, beforeEach, expect, it, vi } from 'vitest'
++import type { Context } from '../src/client/host/contracts.ts'
++import { clearNativeRuntime } from '../src/client/sidechat/native.ts'
++import { SIDE_TAB_TYPE } from '../src/client/sidechat/model.ts'
++import { RecentlyClosed } from '../src/client/sidechat/RecentlyClosed.tsx'
++import { defaultSideChat, listClosedSideChats, recordClosedSideChat, setDefaultSideChat } from '../src/client/sidechat/recentClosed.ts'
++import { t } from '../src/client/locales.ts'
++
++let mount: HTMLDivElement
++let root: ReturnType<typeof createRoot>
++beforeEach(() => {
++  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
++  localStorage.clear()
++  sessionStorage.clear()
++  clearNativeRuntime()
++  mount = document.body.appendChild(document.createElement('div'))
++  root = createRoot(mount)
++})
++afterEach(() => { act(() => root.unmount()); mount.remove(); vi.unstubAllGlobals() })
++
++it('只显示当前主会话最近五条，重开原侧聊，失败时保留记录', () => {
++  const parentId = 'parent'
++  for (let i = 0; i < 6; i++) recordClosedSideChat(parentId, {
++    parentSessionId: parentId, childId: `child-${i}`, title: `回答 ${i}`, closedAt: Date.now() + i,
++    savedMeta: { boundarySeq: i, number: i + 1 },
++  })
++  recordClosedSideChat('other', { parentSessionId: 'other', childId: 'different', title: '其他会话', closedAt: Date.now() })
++  const tabs: { id: string; kind: string; title: string }[] = []
++  const openTab = vi.fn()
++  const face = { tabsIn: () => tabs, active: () => tabs.at(-1), openTab, isExpanded: () => true }
++  const list = { current: parentId, phase: 'ready', byId: Object.fromEntries(
++    Array.from({ length: 6 }, (_, index) => [`child-${index}`, {}]),
++  ) }
++  const ctx = {
++    sessions: { list: { getSnapshot: () => list } },
++    get: (name: string) => name === 'sidebarRight' ? face : undefined,
++  } as unknown as Context
++  act(() => root.render(<RecentlyClosed ctx={ctx} parentId={parentId} childId="currently-open" visible />))
++  const trigger = mount.querySelector('button')!
++  act(() => trigger.click())
++  const region = () => mount.querySelector('[role="region"]')
++  expect(region()?.querySelectorAll('li')).toHaveLength(5)
++  expect(region()?.textContent).not.toContain('其他会话')
++  expect(region()?.querySelector('li')?.textContent).toContain('回答 5')
++  const reopen = () => region()!.querySelector('button')!.click()
++  act(reopen)
++  expect(mount.querySelector('[role="alert"]')?.textContent).toBe(t('recentClosedFailed'))
++  expect(listClosedSideChats(parentId)).toHaveLength(5)
++  openTab.mockImplementation((kind: string) => tabs.push({ id: 'reopened', kind, title: 'Side' }))
++  act(reopen)
++  expect(openTab).toHaveBeenLastCalledWith(SIDE_TAB_TYPE, { params: { parentSessionId: parentId, childId: 'child-5', savedMeta: { boundarySeq: 5, number: 6 } } })
++  expect(region()).toBeNull()
++  expect(listClosedSideChats(parentId).map(entry => entry.childId)).not.toContain('child-5')
++  expect(listClosedSideChats('other')).toHaveLength(1)
++  delete list.byId['child-4']
++  act(() => trigger.click())
++  expect(region()?.querySelectorAll('li')).toHaveLength(3)
++  expect(region()?.textContent).not.toContain('回答 4')
++})
++
++it('逐条归档和确认删除，宿主拒绝时保留原条目', async () => {
++  const parentId = 'parent-actions'
++  const childToDelete = 'session-delete-from-list'
++  const childToArchive = 'session-archive-from-list'
++  for (const [childId, title] of [[childToDelete, '要删除'], [childToArchive, '要归档']] as const) {
++    const entry = { parentSessionId: parentId, childId, title, closedAt: Date.now() }
++    recordClosedSideChat(parentId, entry)
++    if (childId === childToArchive) setDefaultSideChat(parentId, entry)
++  }
++  const archiveSession = vi.fn(async () => {})
++  const ctx = {
++    sessions: { binding: () => undefined, list: { getSnapshot: () => ({ current: parentId }) } },
++    workspaces: { archiveSession }, get: () => undefined,
++  } as unknown as Context
++  const reply = (status: string, reason?: string) => new Response(JSON.stringify({ results: [{ id: childToDelete, status, reason }] }), { headers: { 'content-type': 'application/json' } })
++  const fetchMock = vi.fn().mockResolvedValueOnce(reply('skipped', 'attached')).mockResolvedValueOnce(reply('ok'))
++  vi.stubGlobal('fetch', fetchMock)
++  act(() => root.render(<RecentlyClosed ctx={ctx} parentId={parentId} childId="open" visible />))
++  act(() => mount.querySelector('button')!.click())
++  const row = (title: string) => [...mount.querySelectorAll('li')].find(item => item.textContent?.includes(title))
++  const click = (element: Element, text: string) => [...element.querySelectorAll('button')].find(button => button.textContent === text)!.click()
++  await act(async () => click(row('要归档')!, t('recentClosedArchive')))
++  expect(archiveSession).toHaveBeenCalledExactlyOnceWith(childToArchive)
++  expect(row('要归档')).toBeUndefined()
++  expect(defaultSideChat(parentId)).toBeNull()
++  act(() => click(row('要删除')!, t('recentClosedDelete')))
++  expect(fetchMock).not.toHaveBeenCalled()
++  expect(document.activeElement?.textContent).toBe(t('cancelSideChatAction'))
++  act(() => click(row('要删除')!, t('cancelSideChatAction')))
++  expect(fetchMock).not.toHaveBeenCalled()
++  act(() => click(row('要删除')!, t('recentClosedDelete')))
++  await act(async () => click(row('要删除')!, t('deleteSideChat')))
++  expect(row('要删除')?.querySelector('[role="alert"]')?.textContent).toBe(t('manageAttached'))
++  expect(listClosedSideChats(parentId).map(entry => entry.childId)).toEqual([childToDelete])
++  await act(async () => click(row('要删除')!, t('deleteSideChat')))
++  expect(row('要删除')).toBeUndefined()
++  expect(mount.textContent).toContain(t('recentClosedEmpty'))
++  expect(listClosedSideChats(parentId)).toEqual([])
++})
++
++it('空列表可关闭，Escape 将焦点交回入口', () => {
++  const ctx = { get: () => undefined } as unknown as Context
++  act(() => root.render(<RecentlyClosed ctx={ctx} parentId="empty" childId="open" visible />))
++  const trigger = mount.querySelector('button')!
++  act(() => trigger.click())
++  const region = mount.querySelector('[role="region"]')!
++  expect(region.textContent).toContain(t('recentClosedEmpty'))
++  act(() => region.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
++  expect(mount.querySelector('[role="region"]')).toBeNull()
++  expect(document.activeElement).toBe(trigger)
++})
+diff --git a/src/client/annotations/annotations.module.css b/src/client/annotations/annotations.module.css
+--- a/src/client/annotations/annotations.module.css
++++ b/src/client/annotations/annotations.module.css
+@@ -1,4 +1,14 @@
+-/* Both context kinds share one aligned native composer dock. */
+-.chipWrap { box-sizing: border-box; width: calc(100% - 2 * var(--dsh-composer-side-clearance, 16px)); max-width: var(--dsh-composer-card-max-width, 780px); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0; background: var(--dsw-alias-bg-base); }
++/* 对齐原生输入区，沿用宿主绘制的背景。 */
++.chipWrap {
++  box-sizing: border-box;
++  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 16px));
++  max-width: var(--dsh-composer-card-max-width, 780px);
++  margin: 0 auto;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px;
++  padding: 0 var(--dsh-composer-dock-inset, 8px);
++}
+ .chip { --chip-surface: var(--dsw-alias-bg-layer-1); display: inline-flex; position: relative; align-items: center; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--chip-surface); color: var(--dsw-alias-label-secondary); transition: background 120ms, color 120ms; }
+ .chip:hover, .chip:focus-within, .chip[data-open] { --chip-surface: var(--dsw-alias-interactive-bg-hover-solid); color: var(--dsw-alias-label-primary); }
