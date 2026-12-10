@@ -27,6 +27,7 @@ import { bindQuoteNotes, installQuoteSubmissionBridge } from './quoteMarks.tsx'
 import { ensureSeeded } from './templateLibrary.ts'
 import { installTemplateStyle } from './TemplatesAction.tsx'
 import { bindNativeSelectionMenu } from './NativeSelectionMenu.tsx'
+import { bindAnswerQuote } from './AnswerQuoteAction.tsx'
 import { bindPageNavigation } from './pageNavigation.ts'
 
 /** Required services: the slot registry, the locale service. */
@@ -43,6 +44,9 @@ const SETTINGS_CSS = [
   '.dsh-ph-native-menu button:hover,.dsh-ph-native-menu button:focus-visible{background:var(--dsw-alias-interactive-bg-hover);}',
   '.dsh-ph-native-menu button:disabled{opacity:.5;cursor:default;}',
   '.dsh-ph-native-menu [role=status]{max-width:260px;padding:4px 8px;font-size:12px;}',
+  'button.dsh-ph-answer-quote{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;flex:none;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));border-radius:var(--dsw-radius-sm,6px);color:var(--dsw-alias-label-tertiary);font-size:calc(17px + var(--dsh-content-font-delta,0px));line-height:1;cursor:pointer;}',
+  'button.dsh-ph-answer-quote:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);}',
+  'button.dsh-ph-answer-quote:focus-visible{outline:2px solid var(--dsw-static-blue-900,#3662ec);outline-offset:-2px;}',
   '.dsh-ph-title{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);}',
   '.dsh-ph-row{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);cursor:pointer;}',
   '.dsh-ph-row input{margin-top:3px;accent-color:var(--dsw-static-blue-900);}',
@@ -127,6 +131,7 @@ export function apply(ctx: ClientContext): void {
   bindQuoteNotes(ctx)
   ctx.effect(installQuoteSubmissionBridge, 'dsh-prompt-history: quote submission bridge')
   bindNativeSelectionMenu(ctx)
+  bindAnswerQuote(ctx)
   bindPageNavigation(ctx)
   // Style first: the suggestion overlay hides the composer's own placeholder.
   installSuggestStyle()

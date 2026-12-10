@@ -9,6 +9,10 @@ for (const name of ['window', 'document', 'localStorage', 'HTMLElement', 'Elemen
 const { prepareNativeQuoteNote } = await import('../src/client/nativeQuoteNote.ts')
 const { quoteEntries } = await import('../src/client/quoteMarks.tsx')
 const { setPref } = await import('../src/client/prefs.ts')
+const { bindAnswerQuote } = await import('../src/client/AnswerQuoteAction.tsx')
+const { act, createElement } = await import('react')
+const { createRoot } = await import('react-dom/client')
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 test('笔记保存代码类型与出处快照，清选区后仍可创建', async () => {
   setPref('quoteComment', false)
@@ -44,4 +48,48 @@ test('评论取消不创建笔记，提交保留评论与逐条回应且绑定�
   assert.equal(note.perItem, true)
   assert.equal(note.anchor, null)
   assert.equal(quoteEntries('cancel-session').length, 0)
+})
+
+test('回答底栏按最终消息 ID 引用完整 Markdown，保留代码块并加入所属会话', async t => {
+  setPref('quoteComment', false)
+  const sessionId = 'whole-answer-session'
+  const markdown = '## 小结\n\n```js\nconst result = 1\n```\n\n'
+  const nodes = new Map([
+    ['one', { kind: 'turn-tail', data: { closing: { finalNode: { messageId: 'other' }, blocks: [{ kind: 'text', text: '别的回答' }] } } }],
+    ['two', { kind: 'turn-tail', data: { closing: { finalNode: { messageId: 'target' }, blocks: [
+      { kind: 'reasoning', text: '思考内容' }, { kind: 'text', text: markdown },
+      { kind: 'tool-call', text: '工具内容' }, { kind: 'text', text: '保留最后一段。' },
+    ] } } }],
+  ])
+  let slot
+  let Action
+  bindAnswerQuote({
+    slots: {
+      inject(name, inject) { assert.equal(name, 'conversation.chat.assistant-actions'); inject() },
+      register(spec, component) { slot = spec; Action = component },
+    },
+    get(name) {
+      assert.equal(name, 'uiConversation')
+      return { binding(id) {
+        assert.equal(id, sessionId)
+        return { target(name) { assert.equal(name, 'chat'); return { getSnapshot: () => ({ nodes }) } } }
+      } }
+    },
+  })
+  const mount = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(mount)
+  t.after(() => { act(() => root.unmount()); mount.remove() })
+  const render = (messageId, removed = false) => act(() => root.render(createElement(Action, {
+    sessionId, messageId, useSession: selector => selector({ removed, subagent: null }), ...slot.inject(sessionId),
+  })))
+  render('target', true)
+  assert.equal(mount.querySelector('button'), null)
+  render('missing')
+  await act(async () => mount.querySelector('button').click())
+  assert.equal(quoteEntries(sessionId).length, 0)
+  render('target')
+  await act(async () => mount.querySelector('button').click())
+  assert.equal(quoteEntries(sessionId).length, 1)
+  assert.equal(quoteEntries(sessionId)[0].text, `${markdown}保留最后一段。`)
+  assert.equal(quoteEntries(sessionId)[0].fence, null)
 })

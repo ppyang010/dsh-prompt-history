@@ -14,13 +14,23 @@ export function prepareNativeQuoteNote(sessionId: string, text: string): () => P
     ?? new DOMRect(window.innerWidth / 2 - 180, window.innerHeight / 2, 0, 0)
   const needsComment = getPrefs().quoteComment
   return async () => {
-    const result = needsComment ? await showQuoteComposer(rect, text, false) : { comment: '', perItem: false }
-    if (result === null) return
-    addQuoteEntry(sessionId, text, anchor, {
-      fence: context?.fence ?? null,
-      comment: result.comment,
-      perItem: result.perItem,
-    })
-    flashQuoteRow(context?.row ?? null)
+    if (await addNativeQuoteNote(sessionId, text, rect, needsComment, anchor, context?.fence)) {
+      flashQuoteRow(context?.row ?? null)
+    }
   }
+}
+
+/** 局部选文和整段回答都走同一个引用与评论流程。 */
+export async function addNativeQuoteNote(
+  sessionId: string,
+  text: string,
+  rect: DOMRect,
+  needsComment = getPrefs().quoteComment,
+  anchor: ReturnType<typeof selectionAnchor> = null,
+  fence: string | null = null,
+): Promise<boolean> {
+  const result = needsComment ? await showQuoteComposer(rect, text, false) : { comment: '', perItem: false }
+  if (result === null) return false
+  addQuoteEntry(sessionId, text, anchor, { fence, comment: result.comment, perItem: result.perItem })
+  return true
 }
