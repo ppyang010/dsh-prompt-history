@@ -28,6 +28,29 @@ test('笔记保存代码类型与出处快照，清选区后仍可创建', async
   assert.ok(note.anchor)
 })
 
+test('连续引用同一条回复时保留高亮，不主动滚动原文', async () => {
+  setPref('quoteComment', false)
+  const row = document.createElement('article')
+  row.dataset.chatAnchorKey = 'long-answer'
+  row.innerHTML = '<p>第一处</p><p>第二处</p>'
+  document.body.append(row)
+  let scrolls = 0
+  row.scrollIntoView = () => { scrolls++ }
+  try {
+    for (const part of row.children) {
+      const range = document.createRange()
+      range.selectNodeContents(part)
+      document.getSelection().addRange(range)
+      const apply = prepareNativeQuoteNote('read-position', part.textContent)
+      document.getSelection().removeAllRanges()
+      await apply()
+      assert.equal(scrolls, 0)
+      assert.ok(row.classList.contains('dsh-ph-qflash'))
+    }
+    assert.deepEqual(quoteEntries('read-position').map(entry => entry.text), ['第一处', '第二处'])
+  } finally { row.remove() }
+})
+
 test('评论取消不创建笔记，提交保留评论与逐条回应且绑定原会话', async () => {
   setPref('quoteComment', true)
   const cancelled = prepareNativeQuoteNote('cancel-session', '局部原文')()

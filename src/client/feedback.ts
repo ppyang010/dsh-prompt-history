@@ -281,14 +281,12 @@ export function showQuoteComposer(
 }
 
 /**
- * Bring the quoted row into view and flash it, so the user sees where the quote
- * came from.
+ * 引用时仅高亮出处。整条长回复居中会把正在阅读的选区移出视口。
  * @param row - the conversation row the selection started in.
  */
 export function flashQuoteRow(row: HTMLElement | null): void {
   if (row === null) return
   try {
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' })
     row.classList.remove('dsh-ph-qflash')
     // Reflow so a second quote of the same row replays the animation.
     void row.offsetWidth
