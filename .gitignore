@@ -3,3 +3,4 @@ lib/
 *.tsbuildinfo
 pnpm-lock.yaml
 .artifacts/
+/artifacts/

@@ -54,7 +54,7 @@ export interface TemplatesActionProps {
   readonly removed?: boolean
 }
 
-type PanelMode = 'insert' | 'send' | 'manage'
+type PanelMode = 'insert' | 'send' | 'manage' | 'manageTemplates'
 
 type PromptReceipt = { ok: true; value: { accepted: true } } | { ok: false; error: { message?: string } }
 interface NativeSessions {
@@ -87,7 +87,7 @@ export function installTemplateStyle(): () => void {
     '.dsh-ph-tpl-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);}',
     '.dsh-ph-tpl-btn:disabled{opacity:.4;cursor:default;}',
     '.dsh-ph-tpl-panel{position:fixed;z-index:2147483000;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;',
-    'max-height:min(60vh,520px);padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;',
+    'padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;',
     'background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 28px rgba(0,0,0,.25);}',
     '.dsh-ph-tpl-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}',
     '.dsh-ph-tpl-head span{flex:1;}',
@@ -96,11 +96,9 @@ export function installTemplateStyle(): () => void {
     '.dsh-ph-tpl-filter{height:26px;box-sizing:border-box;padding:0 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);',
     'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12px;}',
     '.dsh-ph-tpl-list{flex:1 1 auto;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;}',
-    '.dsh-ph-tpl-row{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;}',
-    '.dsh-ph-tpl-row:hover,.dsh-ph-tpl-row--active{background:var(--dsw-alias-bg-layer-2);}',
+    '.dsh-ph-tpl-row--active{background:var(--dsw-alias-bg-layer-2);}',
     '.dsh-ph-tpl-name{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
     '.dsh-ph-tpl-actions{display:flex;gap:2px;opacity:0;flex:0 0 auto;}',
-    '.dsh-ph-tpl-row:hover .dsh-ph-tpl-actions,.dsh-ph-tpl-row--active .dsh-ph-tpl-actions{opacity:1;}',
     '.dsh-ph-tpl-icon{border:0;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:4px;}',
     '.dsh-ph-tpl-icon:hover{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);}',
     '.dsh-ph-tpl-empty{margin:0;padding:8px 4px;font-size:12px;color:var(--dsw-alias-label-tertiary);}',
@@ -195,8 +193,8 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
   const prefs = useSyncExternalStore(subscribePrefs, getPrefs)
   const [mode, setMode] = useState<PanelMode | null>(null)
   const open = mode !== null
-  const managing = mode === 'manage'
-  const quick = managing || mode === 'send'
+  const managing = mode === 'manage' || mode === 'manageTemplates'
+  const quick = mode === 'manage' || mode === 'send'
   const library = quick ? quickPromptLibrary : templateLibrary
   const templates = useSyncExternalStore(library.subscribe, library.getSnapshot)
   const [query, setQuery] = useState('')
@@ -229,6 +227,10 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
   useEffect(() => {
     setActive((current) => (filtered.length === 0 ? 0 : Math.min(current, filtered.length - 1)))
   }, [filtered.length])
+
+  useEffect(() => {
+    if (mode === 'insert') panelRef.current?.querySelector('.dsh-ph-tpl-row--active')?.scrollIntoView?.({ block: 'nearest' })
+  }, [mode, active, query])
 
   /** Anchor the panel above the button, right-aligned to it. */
   const place = useCallback((): void => {
@@ -348,7 +350,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
 
   function toggle(next: PanelMode): void {
     if (mode === next) { close(); return }
-    if (next === 'insert') {
+    if (next === 'insert' && !managing) {
       // 在筛选框接管焦点前取得插入位置。
       const writer = props.actions as ComposerWriter
       let span: unknown = null
@@ -364,7 +366,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
   }
 
   if (!prefs.promptTemplates) return null
-  const title = T(managing ? 'tpl.quickManageTitle' : quick ? 'tpl.quickTitle' : 'tpl.title')
+  const title = quick ? T(managing ? 'tpl.quickManageTitle' : 'tpl.quickTitle') : T(managing ? 'tpl.manageTitle' : 'tpl.title')
 
   const button = (
     <button
@@ -374,9 +376,9 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
       title={T('tpl.title')}
       aria-label={T('tpl.title')}
       aria-haspopup="dialog"
-      aria-expanded={mode === 'insert'}
+      aria-expanded={open && !quick}
       disabled={!canInsert || sending}
-      onClick={() => { toggle('insert') }}
+      onClick={() => { if (open && !quick) close(); else toggle('insert') }}
     >
       📋
     </button>
@@ -435,9 +437,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
     <ul className="dsh-ph-tpl-list" role="list">
       {filtered.length === 0 && <li className="dsh-ph-tpl-empty">{T(templates.length ? 'tpl.noMatch' : quick ? 'tpl.quickEmpty' : 'tpl.empty')}</li>}
       {filtered.map((template, index) => {
-        const selected = index === active
-        const isConfirming = confirming === template.id
-        const summary = quick && (
+        const summary = (
           <span className="dsh-ph-tpl-summary" title={template.body}>
             <span className="dsh-ph-tpl-name">{template.name}</span>
             <span className="dsh-ph-tpl-preview">{template.body || T('tpl.quickEmptyBody')}</span>
@@ -449,24 +449,15 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
             {rowActions(template, index)}
           </li>
         )
-        if (quick) return (
-          <li key={template.id} className="dsh-ph-tpl-quick-item">
+        return (
+          <li key={template.id} className={`dsh-ph-tpl-quick-item${!quick && active === index ? ' dsh-ph-tpl-row--active' : ''}`}>
             {summary}
             <button type="button" className="dsh-ph-tpl-send"
-              aria-label={T('tpl.quickRow').replace('{name}', () => template.name)}
-              disabled={!canSend || sending || !template.body.trim()}
-              onClick={() => { void send(template) }}>
-              {T('tpl.quickSend')}
+              aria-label={T(quick ? 'tpl.quickRow' : 'tpl.insertRow').replace('{name}', () => template.name)}
+              disabled={!(quick ? canSend : canInsert) || sending || !template.body.trim()}
+              onClick={() => { if (quick) void send(template); else choose(template) }}>
+              {T(quick ? 'tpl.quickSend' : 'tpl.insert')}
             </button>
-          </li>
-        )
-        return (
-          <li key={template.id} className={`dsh-ph-tpl-row${selected ? ' dsh-ph-tpl-row--active' : ''}`}
-            onMouseDown={(event) => { event.preventDefault() }}
-            onMouseEnter={() => { setActive(index) }}
-            onClick={() => { if (!isConfirming) choose(template) }}>
-            <span className="dsh-ph-tpl-name" title={template.body}>{template.name}</span>
-            {rowActions(template, index)}
           </li>
         )
       })}
@@ -506,10 +497,12 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
     ? createPortal(
       <div
         ref={panelRef}
-        className={`dsh-ph-tpl-panel${quick ? ' dsh-ph-tpl-panel--quick' : ''}`}
+        className="dsh-ph-tpl-panel dsh-ph-tpl-panel--quick"
         style={{
           bottom: anchor.bottom,
           right: anchor.right,
+          minHeight: editingOpen ? undefined : `min(620px, 100vh - ${anchor.bottom + 12}px)`,
+          maxHeight: `min(860px, 100vh - ${anchor.bottom + 12}px)`,
           width: 360,
           maxWidth: 'calc(100vw - 24px)',
         }}
@@ -517,7 +510,7 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
         aria-label={title}
         aria-busy={sending}
         onKeyDown={(event) => {
-          if (quick || editing !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+          if (quick || event.target !== filterRef.current || editing !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
           if (event.key === 'ArrowDown') {
             event.preventDefault()
             setActive((current) => (filtered.length === 0 ? 0 : (current + 1) % filtered.length))
@@ -544,8 +537,8 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
               ref={filterRef}
               className="dsh-ph-tpl-filter"
               value={query}
-              placeholder={T(quick ? 'tpl.quickFilter' : 'tpl.filter')}
-              aria-label={T(quick ? 'tpl.quickFilter' : 'tpl.filter')}
+              placeholder={T('tpl.quickFilter')}
+              aria-label={T('tpl.quickFilter')}
               onChange={(event) => { setQuery(event.target.value); setActive(0) }}
             />}
             {list}
@@ -553,29 +546,16 @@ export function TemplatesAction(props: TemplatesActionProps): JSX.Element | null
               <div className="dsh-ph-tpl-foot">
                 <span>{T('tpl.quickOrderHint')}</span>
                 <button className="dsh-ph-tpl-act" type="button" onClick={startNew}>{T('tpl.quickAdd')}</button>
-                <button className="dsh-ph-tpl-act dsh-ph-tpl-act--primary" type="button" ref={doneRef} onClick={() => { toggle('send') }}>{T('tpl.quickDone')}</button>
+                <button className="dsh-ph-tpl-act dsh-ph-tpl-act--primary" type="button" ref={doneRef} onClick={() => { toggle(quick ? 'send' : 'insert') }}>{T('tpl.quickDone')}</button>
               </div>
-            ) : quick ? (
+            ) : (
               <>
                 {sendError && <p role="alert" className="dsh-ph-tpl-error">{sendError}</p>}
                 <div className="dsh-ph-tpl-foot">
-                  <span role="status">{T(sending ? 'tpl.quickSending' : 'tpl.quickHint')}</span>
-                  <button className="dsh-ph-tpl-act" type="button" disabled={sending} onClick={() => { toggle('manage') }}>{T('tpl.quickManage')}</button>
+                  <span role="status">{T(quick ? sending ? 'tpl.quickSending' : 'tpl.quickHint' : 'tpl.saveHint')}</span>
+                  <button className="dsh-ph-tpl-act" type="button" disabled={sending} onClick={() => { toggle(quick ? 'manage' : 'manageTemplates') }}>{T('tpl.quickManage')}</button>
                 </div>
               </>
-            ) : (
-              <div className="dsh-ph-tpl-foot">
-                <span>{T('tpl.saveHint')}</span>
-                <button
-                  type="button"
-                  className="dsh-ph-tpl-act dsh-ph-tpl-act--primary"
-                  disabled={props.draft.trim() === '' || !canInsert}
-                  title={props.draft.trim() === '' ? T('tpl.noDraft') : T('tpl.saveCurrent')}
-                  onClick={startNew}
-                >
-                  {T('tpl.saveCurrent')}
-                </button>
-              </div>
             )}
           </>
         )}

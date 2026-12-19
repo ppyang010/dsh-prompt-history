@@ -162,6 +162,55 @@ test('管理模式调整顺序、编辑、新建和删除，顺序即时保存�
   assert.equal(calls.length, 0)
 })
 
+test('两个列表随按钮上方空间缩放，给窗口顶部留出间距', t => {
+  setup(t, () => Promise.resolve(accepted))
+  for (const button of [quickButton(), document.querySelector('button[aria-label="提示词模板"]')]) {
+    let top = 820
+    button.getBoundingClientRect = () => ({ top, right: 600 })
+    act(() => button.click())
+    assert.match(panel().style.minHeight, /620px/)
+    assert.match(panel().style.maxHeight, /860px/)
+    top = 400
+    act(() => window.dispatchEvent(new window.Event('resize')))
+    const inset = window.innerHeight - top + 8 + 12
+    assert.ok(panel().style.minHeight.includes(`${inset}px`))
+    assert.ok(panel().style.maxHeight.includes(`${inset}px`))
+    act(() => button.click())
+  }
+})
+
+test('模板管理返回原库，预览不提交，插入沿用打开时的光标', t => {
+  const { calls, render } = setup(t, () => Promise.resolve(accepted))
+  const card = document.createElement('div')
+  card.dataset.composerCard = ''
+  card.innerHTML = '<textarea></textarea>'
+  document.body.append(card)
+  t.after(() => card.remove())
+  const inserted = []
+  let captures = 0
+  render('session-original', { actions: {
+    captureInsertion: () => ++captures,
+    insertText: (...args) => { inserted.push(args); return true },
+  } })
+  const click = label => act(() => [...panel().querySelectorAll('button')].find(b => b.textContent === label).click())
+  act(() => document.querySelector('button[aria-label="提示词模板"]').click())
+  assert.equal(panel().querySelector('.dsh-ph-tpl-preview').textContent, '仅插入草稿')
+  act(() => panel().querySelector('.dsh-ph-tpl-preview').click())
+  assert.deepEqual(inserted, [])
+  click('管理')
+  assert.equal(panel().getAttribute('aria-label'), '管理提示词模板')
+  assert.ok(panel().querySelector('[aria-label="移到顶部 · 模板库条目"]'))
+  click('新建')
+  assert.equal(panel().querySelector('textarea').value, '尚未提交的草稿')
+  click(zh['tpl.cancel'])
+  click('完成')
+  click('插入')
+  assert.deepEqual(inserted, [['仅插入草稿', 1]])
+  assert.equal(captures, 1)
+  assert.equal(calls.length, 0)
+  assert.equal(panel(), null)
+})
+
 test('仅初始化一次，刷新后已清空的快捷库不会从模板恢复', async () => {
   localStorage.setItem('dsh-prompt-history.templates', JSON.stringify({
     version: 1, seeded: true, items: [{ id: 'old', name: '原模板', body }],
